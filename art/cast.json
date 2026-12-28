@@ -1,0 +1,92 @@
+{
+ "kai": {
+  "name": "凱・亞登",
+  "ptags": "1boy, young man, short black hair, messy hair, amber eyes, determined, white and navy pilot suit, high collar, silver seagull emblem, science fiction military",
+  "face": "!serious"
+ },
+ "sera": {
+  "name": "瑟菲・馬洛",
+  "ptags": "1girl, young woman, long silver hair, braid, blue eyes, white and navy pilot suit, high collar, silver seagull emblem, science fiction military",
+  "face": "light smile"
+ },
+ "rein": {
+  "name": "雷恩・科爾沃",
+  "ptags": "1boy, young man, ash blond hair, swept back hair, grey eyes, scar across nose, dark grey military coat, fur collar, science fiction military",
+  "face": "!smirk"
+ },
+ "holt": {
+  "name": "葛雷・霍特",
+  "ptags": "1boy, middle-aged man, short grey hair, stubble, brown eyes, kind eyes, olive military uniform, captain insignia, science fiction military",
+  "face": "!light smile"
+ },
+ "dora": {
+  "name": "朵拉・佩爾",
+  "ptags": "1girl, young woman, short orange hair, freckles, green eyes, mechanic jumpsuit, rolled sleeves, goggles on head, grease on cheek",
+  "face": "smile"
+ },
+ "barto": {
+  "name": "巴托・格倫",
+  "ptags": "1boy, mature man, large build, shaved head, thick beard, brown skin, dark eyes, heavy pilot suit, armored vest, science fiction military",
+  "face": "!serious"
+ },
+ "theo": {
+  "name": "希歐・林德",
+  "ptags": "1boy, teenage boy, short pale blue hair, sleepy eyes, purple eyes, slim, sniper pilot suit, scarf, science fiction military",
+  "face": "expressionless"
+ },
+ "mirei": {
+  "name": "米蕾",
+  "ptags": "1girl, young woman, black bob cut, red eyes, aviator jacket, pilot headset, scarf, science fiction",
+  "face": "smile"
+ },
+ "elise": {
+  "name": "艾莉絲・莫蘭",
+  "ptags": "1girl, mature woman, auburn hair, tied back hair, green eyes, beige trench coat, camera strap, reporter",
+  "face": "light smile"
+ },
+ "vera": {
+  "name": "薇拉・馬洛",
+  "ptags": "1girl, mature female, 50 years old, wrinkles, crow's feet, silver hair, elegant updo, cold blue eyes, white formal suit, politician, earrings",
+  "face": "light smile"
+ },
+ "august": {
+  "name": "奧古斯特・維斯",
+  "ptags": "1boy, old man, white hair, white beard, glasses, dark formal suit, politician, gentle eyes",
+  "face": "!serious"
+ },
+ "kray": {
+  "name": "戴蒙・克雷",
+  "ptags": "1boy, man, slicked back black hair, thin face, narrow eyes, cybernetic eye, black business suit, corporate executive",
+  "face": "!expressionless"
+ },
+ "voren": {
+  "name": "伊格・沃倫",
+  "ptags": "1boy, old man, grey hair, crew cut, eyepatch, scarred face, heavy greatcoat, many medals, military general",
+  "face": "!frown"
+ },
+ "alex": {
+  "name": "亞歷克斯・瓦爾加",
+  "ptags": "1boy, mature man, long black hair with grey streaks, tied hair, beard, sharp eyes, sheepskin coat, shepherd, mountains",
+  "face": "!serious"
+ },
+ "lena": {
+  "name": "莉娜",
+  "ptags": "1girl, mature female, 35 years old, short white hair, red eyes, military instructor uniform, beret, calm",
+  "face": "light smile"
+ },
+ "kord": {
+  "name": "柯德",
+  "ptags": "1boy, mature man, bald, burn scar on face, white fur hood, grey winter military coat, cruel eyes, science fiction military",
+  "face": "!frown"
+ },
+ "zev": {
+  "name": "澤夫",
+  "ptags": "1boy, man, short dark hair, sunken cheeks, tired eyes, wolf fang necklace, black and grey pilot suit, corporate soldier, science fiction",
+  "face": "!smirk"
+ },
+ "matron": {
+  "name": "院長",
+  "ptags": "1girl, old woman, grey hair in bun, wrinkles, kind smile, nun, simple dark dress, cardigan",
+  "face": "gentle smile"
+ }
+}
