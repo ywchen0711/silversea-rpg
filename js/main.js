@@ -70,7 +70,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 function drawFrame() {
-  if (mode === 'field' && FB) { const now = performance.now(); FB.labels = FB.labels.filter((l) => now < l.until); if (curPx !== PX) { W3.resize(VW, VH, PX); curPx = PX; } W3.render(fieldHL(), { labels: FB.labels, noBars: true }); g.clearRect(0, 0, VW, VH); drawMarks(); cv.style.pointerEvents = 'none'; return; }
+  if (mode === 'field' && FB) { const now = performance.now(); if (FB.walking && now - (FB.lastStep || now) > 4000 && !AB && $('#result').hidden && $('#story').hidden) { console.warn('walk watchdog'); FB.walking = false; FB.path = null; FB.lastStep = now; } FB.labels = FB.labels.filter((l) => now < l.until); if (curPx !== PX) { W3.resize(VW, VH, PX); curPx = PX; } W3.render(fieldHL(), { labels: FB.labels, noBars: true }); g.clearRect(0, 0, VW, VH); drawMarks(); cv.style.pointerEvents = 'none'; return; }
   if (mode === 'atb' && AB) { if (curPx !== 1) { W3.resize(VW, VH, 1); curPx = 1; } A3.render(g, VW, VH, { cursor: AB.cursor, acting: AB.acting }); cv.style.pointerEvents = 'auto'; return; }
   if ((mode === 'battle' || mode === 'scene') && B) {
     const now = performance.now(); B.labels = B.labels.filter((l) => now < l.until);
@@ -752,18 +752,20 @@ function fieldHL() {
 async function fieldWalk(path) {
   if (!FB || FB.walking) { if (FB) FB.newPath = path; return; }
   const F = FB; // this walk belongs to this map; if the map changes (battle lost, mission done, set off) it stops
-  F.walking = true; F.path = path;
-  while (FB === F && F.path && F.path.length && mode === 'field') {
-    const s = F.path.shift(), u = F.leader;
-    if (F.units.some((o) => o !== u && o.x === s.x && o.y === s.y)) { F.path = null; break; }
-    await walk(u, [s], 140); if (FB !== F) break;
-    W3.focus(u.x, u.y); const fh = $('#hud .fhint'); if (fh && !F.camp) fh.textContent = fieldHintShort();
-    F.steps++; F.sinceEnc++;
-    if (F.newPath) { F.path = F.newPath; F.newPath = null; }
-    if (!F.path.length && heldDir != null) { const st = keyStep(heldDir); if (st) F.path.push(st); }
-    if (await afterStep()) { F.path = null; break; }
-  }
-  F.walking = false; F.path = null;
+  F.walking = true; F.path = path; F.lastStep = performance.now();
+  try {
+    while (FB === F && F.path && F.path.length && mode === 'field') {
+      const s = F.path.shift(), u = F.leader;
+      if (F.units.some((o) => o !== u && alive(o) && o.x === s.x && o.y === s.y)) { F.path = null; break; }
+      await walk(u, [s], 140); F.lastStep = performance.now(); if (FB !== F) break;
+      W3.focus(u.x, u.y); const fh = $('#hud .fhint'); if (fh && !F.camp) fh.textContent = fieldHintShort();
+      F.steps++; F.sinceEnc++;
+      if (F.newPath) { F.path = F.newPath; F.newPath = null; }
+      if (!F.path.length && heldDir != null) { const st = keyStep(heldDir); if (st) F.path.push(st); }
+      if (await afterStep()) { F.path = null; break; }
+    }
+  } catch (e) { console.error(e); oops(e); }
+  finally { F.walking = false; F.path = null; F.lastStep = performance.now(); }
   // walked up to someone to talk to
   if (FB === F && F.talkTo) { const o = F.talkTo; F.talkTo = null; if (Math.abs(o.x - F.leader.x) + Math.abs(o.y - F.leader.y) <= 1) { F.leader.dir = Math.atan2(o.x - F.leader.x, o.y - F.leader.y); await interact(o); } }
 }
@@ -931,6 +933,19 @@ async function fieldEvent(e) {
 // ---------------------------------------------------------------- the ATB battle
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 async function runATB(foeKits, opt) {
+  try { return await runATB0(foeKits, opt); }
+  catch (e) {
+    console.error(e); oops(e);
+    $('#atb').hidden = true; $('#atbcmd').hidden = true; AB = null;
+    if (FB) { mode = 'field'; B = FB; fieldHud(); }
+    return 'error';
+  }
+}
+// something went wrong: say so on screen (so it can be reported) and carry on
+function oops(e) { banner(`⚠ 出了點問題，已自動恢復（${String(e?.message || e).slice(0, 60)}）`); }
+window.addEventListener('error', (e) => { if (mode === 'field' || mode === 'atb') oops(e.error || e.message); });
+window.addEventListener('unhandledrejection', (e) => { if (mode === 'field' || mode === 'atb') oops(e.reason); });
+async function runATB0(foeKits, opt) {
   const party = FB.party;
   for (const u of party) { u.atb = Math.random() * 50; u.spUsed = false; u.will = 100; u.buf = {}; u.st = {}; u.guard = false; }
   const foes = foeKits.map((k) => ATB.fighter(k, 'e', { boss: !!k.boss }));
