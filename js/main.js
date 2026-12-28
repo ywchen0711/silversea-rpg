@@ -687,7 +687,7 @@ async function endBattle(o) {
 }
 function resultBox(html, yes, no) {
   return new Promise((res) => {
-    const m = $('#result'); m.innerHTML = `<div class="rb">${html}<button class="big" data-r="1">${yes}</button>${no ? `<button class="big ghost" data-r="0">${no}</button>` : ''}</div>`; m.hidden = false;
+    const m = $('#result'); m.innerHTML = `<div class="rb">${html}<button class="big" data-r="1">${yes}</button>${no ? `<button class="big ghost" data-r="0">${no}</button>` : ''}</div>`; m.hidden = false; navEl = null; setTimeout(kbFocus, 0);
     m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; m.hidden = true; res(b.dataset.r === '1'); };
   });
 }
@@ -739,7 +739,7 @@ function fieldHintShort() { const ch = FB.Fd.chests.filter((c) => !c.open).lengt
 async function fieldHint() {
   const M = FB.M, hint = FB.patrol ? '巡邏：在附近自由走動，遇敵練等級、撿補給箱。走到★就回營地。' : missionHint(M);
   await resultBox(`<h2>📌 目前要做什麼</h2>${hint ? `<p class="tl">${esc(hint)}</p>` : ''}<p class="tl"><b>目標：</b>${esc(FB.patrol ? '走到★回營地' : missionGoal(M))}。${esc(starWhere())}。</p>
-    <ul class="tl"><li>點地面移動，或用方向鍵／WASD（按住會一直走）。拖曳旋轉視角。</li><li>走越久越容易遇敵；打不過可以選「撤退」（關鍵戰不行）。</li><li>綠色標記是補給箱，走到旁邊就會打開。</li><li>到★之前會先緊急整備：損傷修好一半、倒下的重啟、彈藥補滿。</li><li>「🎒 道具」可以在路上修理；「🤖 自動戰鬥」讓電腦下指令，戰鬥中右上角的 ⏩ 可以加速。</li></ul>`, '知道了');
+    <ul class="tl"><li>點地面移動，或用方向鍵／WASD（按住會一直走）。拖曳或 Q／E 旋轉視角。</li><li>鍵盤：Enter／空白 對話・調查，I 道具，H 提示；戰鬥中方向鍵選指令、Enter 確定、Esc 返回，A 自動、F 加速。</li><li>走越久越容易遇敵；打不過可以選「撤退」（關鍵戰不行）。</li><li>綠色標記是補給箱，走到旁邊就會打開。</li><li>到★之前會先緊急整備：損傷修好一半、倒下的重啟、彈藥補滿。</li><li>「🎒 道具」可以在路上修理；「🤖 自動戰鬥」讓電腦下指令，戰鬥中右上角的 ⏩ 可以加速。</li></ul>`, '知道了');
 }
 function fieldHL() {
   const h = new Map(), W = FB.map[0].length;
@@ -866,7 +866,7 @@ function camp() {
 }
 function campHud() {
   const M = FB.M, hint = missionHint(M);
-  $('#hud').innerHTML = `<div class="hl campl"><b>營地・💰 ${S.money.toLocaleString()}</b><span>下一個任務：${esc(L(M))}</span><small class="fhint">${esc(hint ? hint.slice(0, 42) + (hint.length > 42 ? '…' : '') : '')}</small><small>走到隊員旁邊聊天（💬＝有重要的話）・🛒商店 🔧機庫 📖資料庫・南邊道路▶出發・東邊🧭巡邏</small></div>
+  $('#hud').innerHTML = `<div class="hl campl"><b>營地・💰 ${S.money.toLocaleString()}</b><span>下一個任務：${esc(L(M))}</span><small class="fhint">${esc(hint ? hint.slice(0, 42) + (hint.length > 42 ? '…' : '') : '')}</small><small>走到隊員旁邊聊天（💬＝有重要的話，鍵盤按 Enter）・🛒商店 🔧機庫 📖資料庫・南邊道路▶出發・東邊🧭巡邏・Esc 選單、H 提示</small></div>
     <div class="hr"><button data-act="cguide">📌 目前要做什麼</button><button data-act="cmenu">☰ 選單</button><button data-act="codex">📖</button><button data-act="rotl">⟲</button><button data-act="rotr">⟳</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button></div>`;
   $('#hud').hidden = false;
 }
@@ -929,6 +929,75 @@ async function fieldEvent(e) {
   e.done = true; S.fe = S.fe || {}; (S.fe[FB.M.id] = S.fe[FB.M.id] || [])[e.i] = true; save();
   await story(e.lines); fieldHud();
 }
+
+
+// ================================================================ 鍵盤操作
+// 對話：Enter／空白／Z 繼續；選項、彈出視窗、戰鬥指令：方向鍵選、Enter 確定、Esc／X 返回。
+// 地圖：方向鍵／WASD 走，Enter／空白／Z 跟面前的人說話，I 道具，H 提示，Q／E 轉視角，Esc 選單。戰鬥：A 自動、F 速度。
+let navEl = null, kbUsed = false;
+document.addEventListener('keydown', () => { kbUsed = true; }, true);
+document.addEventListener('pointerdown', () => { kbUsed = false; }, true);
+// a menu just opened: if the keyboard is being used, mark its first choice
+function kbFocus() { if (!kbUsed) return; const l = navList(); if (l && l.length && !l.includes(navEl)) navTo(l, 0); }
+function navList() {
+  const vis = (sel) => { const el = $(sel); return el && !el.hidden; };
+  if (vis('#story')) return [...document.querySelectorAll('#story .opt')];
+  if (vis('#result')) return [...document.querySelectorAll('#result button:not(:disabled)')];
+  if (mode === 'atb' && vis('#atbcmd')) return [...document.querySelectorAll('#atbcmd button:not(:disabled)')];
+  if (mode !== 'field' && mode !== 'atb' && vis('#screen')) return [...document.querySelectorAll('#screen button:not(:disabled)')];
+  return null;
+}
+function navTo(list, i) {
+  document.querySelectorAll('.kfocus').forEach((x) => x.classList.remove('kfocus'));
+  navEl = list[(i + list.length) % list.length]; navEl.classList.add('kfocus'); navEl.scrollIntoView({ block: 'nearest' });
+  navEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); // the battle cursor follows the target
+}
+const OK = (k) => k === 'Enter' || k === ' ' || k === 'z' || k === 'Z';
+const BACK = (k) => k === 'Escape' || k === 'x' || k === 'X' || k === 'Backspace';
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key, list = navList();
+  if (list) {
+    const storyOpen = !$('#story').hidden;
+    if (storyOpen && !list.length) { if (OK(k)) { e.preventDefault(); $('#story').click(); setTimeout(kbFocus, 60); } return; }
+    if (!list.length) return;
+    let i = list.indexOf(navEl);
+    if (['ArrowDown', 'ArrowRight', 's', 'S', 'Tab'].includes(k) && !(k === 'Tab' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); navTo(list, i < 0 ? 0 : i + 1); return; }
+    if (['ArrowUp', 'ArrowLeft', 'w', 'W'].includes(k) || (k === 'Tab' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); navTo(list, i < 0 ? list.length - 1 : i - 1); return; }
+    if (OK(k)) { e.preventDefault(); e.stopImmediatePropagation(); (i < 0 ? list[0] : list[i]).click(); navEl = null; setTimeout(kbFocus, 60); return; }
+    if (BACK(k) && mode === 'base') { e.preventDefault(); camp(); return; }
+    if (BACK(k)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const back = document.querySelector('#atbcmd:not([hidden]) [data-c="back"]') || document.querySelector('#result:not([hidden]) [data-r="0"]') || (document.querySelector('#result:not([hidden])') && list.length === 1 ? list[0] : null);
+      if (back) { back.click(); navEl = null; setTimeout(kbFocus, 60); }
+      return;
+    }
+    if (mode === 'atb' && (k === 'a' || k === 'A')) { e.preventDefault(); $('[data-act="atbauto"]')?.click(); }
+    if (mode === 'atb' && (k === 'f' || k === 'F')) { e.preventDefault(); $('[data-act="atbspeed"]')?.click(); }
+    return;
+  }
+  if (mode === 'atb') {
+    if (k === 'a' || k === 'A') $('[data-act="atbauto"]')?.click();
+    if (k === 'f' || k === 'F') $('[data-act="atbspeed"]')?.click();
+    return;
+  }
+  if (mode === 'base' && BACK(k)) { e.preventDefault(); camp(); return; }
+  if (mode !== 'field' || !FB || FB.walking) return;
+  if (OK(k)) {
+    e.preventDefault();
+    // whoever stands in front, or anyone next to the leader
+    const L = FB.leader, fx = L.x + Math.round(Math.sin(L.dir || 0)), fy = L.y + Math.round(Math.cos(L.dir || 0));
+    const near = FB.units.filter((o) => o !== L && o.talk && alive(o) && Math.abs(o.x - L.x) + Math.abs(o.y - L.y) <= 1);
+    const o = near.find((o) => o.x === fx && o.y === fy) || near[0];
+    if (o) { L.dir = Math.atan2(o.x - L.x, o.y - L.y); interact(o); }
+    return;
+  }
+  if (k === 'q' || k === 'Q') W3.snap(-Math.PI / 4);
+  else if (k === 'e' || k === 'E') W3.snap(Math.PI / 4);
+  else if (k === 'h' || k === 'H' || k === '?') { if (FB.camp) $('[data-act="cguide"]')?.click(); else fieldHint(); }
+  else if ((k === 'i' || k === 'I') && !FB.camp) fieldItems();
+  else if (k === 'Escape' || k === 'm' || k === 'M') { if (FB.camp) $('[data-act="cmenu"]')?.click(); else fieldHint(); }
+}, true);
 
 // ---------------------------------------------------------------- the ATB battle
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
@@ -1036,13 +1105,14 @@ function command(u) {
         <button data-c="wpn">武器 ▸</button>
         ${sp ? `<button data-c="sp" ${ATB.canSP(u) ? '' : 'disabled'}>✦ ${esc(sp.zh)}<small>${ATB.canSP(u) ? esc(sp.desc) : `士氣 ${willOf(u)}／${sp.need}`}</small></button>` : ''}
         <button data-c="itm">道具 ▸</button><button data-c="def">防禦</button>${Bt.boss ? '' : '<button data-c="run">撤退</button>'}`;
-      cmd.hidden = false;
+      cmd.hidden = false; setTimeout(kbFocus, 0);
     };
     const target = (side, then) => {
       const list = side === 'foe' ? ATB.foesOf(Bt, u) : side === 'down' ? Bt.party.filter((o) => !ATB.up(o)) : Bt.party.filter(ATB.up);
       if (!list.length) return main();
       AB.cursor = list[0];
       AB.pick = (x) => { if (list.includes(x)) then(x); };
+      setTimeout(kbFocus, 0);
       cmd.innerHTML = `<div class="who">選擇目標</div>${list.map((o, i) => `<button data-t="${i}">${esc(o.name)}<small>${o.hpN}/${o.mhp}</small></button>`).join('')}<button class="ghost" data-c="back">返回</button>`;
       cmd.onmouseover = (e) => { const b = e.target.closest('[data-t]'); if (b) AB.cursor = list[+b.dataset.t]; };
       cmd.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t != null) then(list[+b.dataset.t]); else if (b.dataset.c === 'back') { AB.cursor = null; AB.pick = null; cmd.onclick = onMain; cmd.onmouseover = null; main(); } };

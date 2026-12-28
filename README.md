@@ -25,8 +25,11 @@ An ATB mech RPG version of [銀海戰記](https://ywchen0711.github.io/silversea
 
 Story text is in Chinese only.
 
+- **Keyboard:** arrows / WASD walk (hold to keep walking); Enter, Space or Z talks to whoever is in front and advances dialogue; arrows + Enter pick choices, buttons and battle commands, Esc / X goes back; I items, H hint, Q / E turn the view, Esc opens the camp menu; in battle A toggles auto and F the speed.
+
 Dev:
 - `node tools/test.mjs` checks the data, every story line, the conditions and flags, and builds every map.
 - `node tools/rpgsim.mjs` plays every mission headless (five encounters and the key battle, auto on both sides) and prints the win rates.
 - `node tools/rpgtest.mjs [dir]` browser run: camp, field, encounter, a manual command, the key battle, on to mission 2.
+- `node tools/keytest.mjs [dir]` plays with the keyboard only: title, story, camp talk, menu, setting off, battle commands.
 - `node tools/codextest.mjs` opens every encyclopedia tab.

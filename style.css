@@ -168,3 +168,6 @@ body.fine #gl, body.fine #cv, body.fine canvas.doll { image-rendering: auto; }
 .campl small { max-width: 520px; }
 .rb .guide { text-align: left; }
 #atbpan .brk { color: #d8a070; font-size: 11px; }
+button.kfocus { outline: 3px solid #c8b070; outline-offset: 1px; }
+#atbcmd button.kfocus { background: #3e4e74; outline: none; }
+#atbcmd button.kfocus::before { content: '▶ '; color: #c8b070; }
