@@ -76,7 +76,7 @@ export function tick(B, dt) {
   B.t += dt;
   for (const u of B.all) {
     if (!up(u) || u.atb >= 100) continue;
-    u.atb = Math.min(100, u.atb + u.spd * dt * (u.st.stun ? 0.3 : 1) * (u.buf.haste ? 1.5 : 1));
+    u.atb = Math.min(100, u.atb + u.spd * 1.8 * dt * (u.st.stun ? 0.3 : 1) * (u.buf.haste ? 1.5 : 1));
   }
   return B.all.find((u) => up(u) && u.atb >= 100) || null;
 }

@@ -3,7 +3,7 @@
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
 import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=23';
-import * as W3 from './world3d.js?v=23';
+import * as W3 from './world3d.js?v=24';
 import { P, hash, flyOf } from './render.js?v=23';
 import { ITEM } from './data.js?v=23';
 

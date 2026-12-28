@@ -140,3 +140,28 @@ body.fine #gl, body.fine #cv, body.fine canvas.doll { image-rendering: auto; }
 .fitems .fpr { margin: 6px 0; text-align: left; } .fitems .fpr.ko { opacity: 0.7; }
 .lvup { color: #c8a040; font-weight: 700; }
 @media (max-width: 700px) { #atbpan { flex-direction: column; } #atbpan .foes { min-height: 0; flex-direction: row; flex-wrap: wrap; } #atbpan .pr { grid-template-columns: 4.5em 5.5em 1fr; } #atbpan .wl { display: none; } #atbcmd { bottom: 200px; max-width: 70vw; } }
+#atbbar { position: fixed; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 4; }
+#atbbar button { background: linear-gradient(#2c3a5a, #1c2640); color: #e4e6ec; border: 2px solid #b8bcc8; border-radius: 6px; padding: 6px 12px; font-size: 15px; box-shadow: 0 0 0 2px #1a1e28; }
+#atbbar button.on { border-color: #c8b070; color: #e8d8a0; }
+/* ---- RPG: guide, story tab, people cards */
+.guide { margin: 6px 0 8px; display: grid; gap: 6px; }
+.guide .gnow { background: #2a3448; color: #e4e6ec; border: 2px solid #8a94b0; border-radius: 6px; padding: 8px 12px; text-align: left; }
+.guide .gnow p { margin: 4px 0; line-height: 1.55; } .guide .ggoal { color: #d8c890; }
+.guide ul { margin: 4px 0 0; padding-left: 1.2em; font-size: 14px; color: #c4cad8; }
+.guide details { background: #2a3040; color: #d8dce6; border-radius: 6px; padding: 6px 12px; text-align: left; } .guide summary { cursor: pointer; }
+.storytab { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; text-align: left; }
+.storytab .stl, .storytab .str { background: #2a3040; color: #dde1ea; border-radius: 6px; padding: 10px 14px; max-height: 56vh; overflow: auto; }
+.storytab h3 { margin: 6px 0; color: #d8c890; } .storytab p { line-height: 1.6; margin: 4px 0 8px; }
+.plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.plist button { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; gap: 0 8px; text-align: left; padding: 4px; }
+.plist img { grid-row: span 2; width: 44px; height: 44px; object-fit: cover; object-position: top; border-radius: 4px; }
+.plist small { font-size: 11px; opacity: 0.8; }
+.pcards { max-height: 60vh; overflow: auto; display: grid; gap: 10px; text-align: left; }
+.pcard { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
+.pcard img { width: 120px; height: 150px; object-fit: cover; object-position: top; border-radius: 6px; background: #1c2230; }
+.pcard h3 { margin: 0; } .pcard small { opacity: 0.75; } .pcard p { margin: 6px 0; line-height: 1.6; font-size: 14px; }
+.pcard .psp { color: #4a5a8a; font-weight: 700; } .pcard .pmeta { opacity: 0.8; }
+.rb .tl { text-align: left; line-height: 1.6; } .rb ul.tl { padding-left: 1.2em; font-size: 14px; }
+.fhint { color: #6a5a20; font-weight: 700; }
+@media (max-width: 700px) { .storytab { grid-template-columns: 1fr; } .pcard { grid-template-columns: 80px 1fr; } .pcard img { width: 80px; height: 100px; } }
+.pcard i.q { color: #4a4a3a; font-style: normal; border-left: 3px solid #8a8466; padding-left: 8px; display: inline-block; }

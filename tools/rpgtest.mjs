@@ -15,10 +15,23 @@ const shot = async (n) => out && page.screenshot({ path: path.join(out, n + '.pn
 const clickStory = async (max = 400) => { for (let i = 0; i < max; i++) { const vis = await page.evaluate(() => !document.querySelector('#story').hidden); if (!vis) return; await page.evaluate(() => { const o = document.querySelector('#story .opt'); (o || document.querySelector('#story')).click(); }); await wait(30); } };
 await page.goto('http://local.test/'); await page.evaluate(() => localStorage.clear()); await page.goto('http://local.test/'); await wait(2000);
 await page.evaluate(() => document.querySelector('[data-act="new"]').click()); await wait(500);
-for (let i = 0; i < 30; i++) { await clickStory(); await wait(300); if (await page.evaluate(() => !!document.querySelector('[data-act="sortie"]'))) break; }
+let cards = 0;
+for (let i = 0; i < 30; i++) { await clickStory(); await wait(300); if (await page.evaluate(() => !document.querySelector('#result').hidden)) { if (await page.evaluate(() => !!document.querySelector('#result .pcard'))) { cards++; await shot('people' + cards); } await page.evaluate(() => document.querySelector('#result button').click()); await wait(300); continue; } if (await page.evaluate(() => !!document.querySelector('[data-act="sortie"]'))) break; }
 ok(await page.evaluate(() => !!document.querySelector('[data-act="sortie"]')), 'camp');
+ok(cards > 0, 'people cards shown: ' + cards);
+ok(await page.evaluate(() => /目前要做什麼/.test(document.querySelector('.guide')?.innerText || '') && document.querySelector('.guide p').innerText.length > 30), 'camp guide with the mission hint');
+await shot('camp');
+await page.evaluate(() => document.querySelector('[data-tab="story"]').click()); await wait(300);
+await page.evaluate(() => document.querySelector('[data-person="sera"]').click()); await wait(300);
+ok(await page.evaluate(() => /瑟菲/.test(document.querySelector('#result').innerText) && /晨星/.test(document.querySelector('#result').innerText)), 'story tab: a person card with the skill');
+await shot('person');
+await page.evaluate(() => document.querySelector('#result button').click()); await wait(200);
 await page.evaluate(() => document.querySelector('[data-act="sortie"]').click()); await wait(2500);
 ok(await page.evaluate(() => !!IF.FB && IF.FB.party.length >= 3), 'field with the party');
+await wait(800); ok(await page.evaluate(() => /目前要做什麼/.test(document.querySelector('#result').innerText)), 'first field: the help box');
+await shot('fieldhelp');
+await page.evaluate(() => document.querySelector('#result button').click()); await wait(300);
+ok(await page.evaluate(() => /★/.test(document.querySelector('#hud .fhint')?.innerText || '')), 'field hud: where the ★ is');
 await shot('field');
 // walk a few steps north with the arrow keys
 const y0 = await page.evaluate(() => IF.FB.leader.y);
@@ -35,12 +48,16 @@ await shot('cmd');
 ok(await page.evaluate(() => !document.querySelector('#atbcmd').hidden), 'command window');
 await page.evaluate(() => document.querySelector('#atbcmd [data-c="atk"]').click()); await wait(200);
 await page.evaluate(() => { const t = document.querySelector('#atbcmd [data-t]'); if (t) t.click(); }); await wait(400); await shot('fire');
-// auto for the rest
-await page.evaluate(() => { IF.prefs.auto = true; });
+// auto for the rest, at ×4: the buttons at the top right (auto also answers the open command window)
+for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelector('#atbcmd').hidden)); i++) await wait(100);
+await page.evaluate(() => { document.querySelector('[data-act="atbspeed"]').click(); document.querySelector('[data-act="atbspeed"]').click(); document.querySelector('[data-act="atbauto"]').click(); });
+ok(await page.evaluate(() => IF.prefs.auto && IF.prefs.atbSpeed === 4 && document.querySelector('#atbcmd').hidden), 'auto ×4 took over the open command');
+const tB = Date.now();
 let res = null;
-for (let i = 0; i < 300 && !res; i++) { await clickStory(5); res = await page.evaluate(() => !document.querySelector('#result').hidden && document.querySelector('#result').innerText.slice(0, 40)); if (!res && !(await page.evaluate(() => document.querySelector('#atbcmd').hidden))) await page.evaluate(() => document.querySelector('#atbcmd [data-c="atk"]')?.click()); await wait(300); }
+for (let i = 0; i < 300 && !res; i++) { await clickStory(5); res = await page.evaluate(() => (!document.querySelector('#result').hidden && document.querySelector('#result').innerText.slice(0, 40)) || (!IF.AB && 'auto: ' + document.querySelector('#banner').innerText)); if (!res && !(await page.evaluate(() => document.querySelector('#atbcmd').hidden))) await page.evaluate(() => document.querySelector('#atbcmd [data-c="atk"]')?.click()); await wait(300); }
 await shot('result');
-ok(!!res, 'battle over: ' + String(res).replace(/\n/g, ' '));
+console.log('     battle took', Math.round((Date.now() - tB) / 1000), 's');
+ok(!!res || await page.evaluate(() => !IF.AB), 'battle over: ' + String(res).replace(/\n/g, ' '));
 await page.evaluate(() => document.querySelector('#result button')?.click()); await wait(800);
 ok(await page.evaluate(() => IF.FB && !IF.AB), 'back on the field');
 await page.evaluate(() => { IF.prefs.auto = true; });

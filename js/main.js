@@ -4,20 +4,21 @@ import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?
 import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=23';
 import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
 import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
-import { STORY } from './story/index.js?v=23';
+import { STORY } from './story/index.js?v=24';
+import { PEOPLE } from './lore.js?v=23';
 import { plan } from './ai.js?v=23';
 import { drawBattleFx, flyOf } from './render.js?v=23';
 import * as B3 from './battle3d.js?v=23';
 import * as Doll from './doll.js?v=23';
 import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=23';
 import { SIG } from './sig3d.js?v=23';
-import * as W3 from './world3d.js?v=23';
+import * as W3 from './world3d.js?v=24';
 import * as Talk from './talk.js?v=3';
 import { BONDS, bondOpen } from './bonds.js?v=2';
 import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
-import * as ATB from './rpg/atb.js?v=1';
-import * as A3 from './rpg/atb3d.js?v=1';
-import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=1';
+import * as ATB from './rpg/atb.js?v=2';
+import * as A3 from './rpg/atb3d.js?v=2';
+import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=2';
 import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
 import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=23';
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
@@ -160,6 +161,7 @@ function addPilot(id) {
   else return;
   save();
   banner(T().joined(L(PILOTS[id])));
+  return true;
 }
 function removePilot(id) {
   const i = S.roster.findIndex((r) => r.pilot === id); if (i < 0) return;
@@ -173,12 +175,75 @@ function removePilot(id) {
 async function briefing() {
   const M = CAMPAIGN[S.mi];
   // a new chapter opens with its title and a page from the war
-  if (M.ch !== S.chSeen) { S.chSeen = M.ch; save(); await chapterCard(M.ch); }
-  for (const id of M.joinBefore || []) addPilot(id);
+  if (M.ch !== S.chSeen) { S.chSeen = M.ch; save(); await chapterCard(M.ch); const nf = newFaces(M.ch).filter((id) => !(M.joinBefore || []).includes(id)); if (nf.length) await showPeople(nf, M.ch === 0 ? '登場人物' : '本章登場人物', { short: true, upto: M.ch }); }
+  const joinedB = (M.joinBefore || []).filter((id) => addPilot(id));
+  if (joinedB.length) await showPeople(joinedB, '新隊員加入', { join: true });
   hideAll(); mode = 'brief'; playMusic('brief');
   $('#screen').innerHTML = `<div class="brief"><small>${esc(L(CHAPTERS[M.ch]))}・${T().mission} ${S.mi + 1}</small><h1>${esc(L(M))}</h1></div>`; $('#screen').hidden = false;
   await story(lines(storyOf(M).brief));
   base();
+}
+
+
+// ================================================================ 劇情與人物的說明、目前要做什麼
+const ALL_PEOPLE = PEOPLE.flatMap((g) => g.items);
+const personOf = (id) => ALL_PEOPLE.find((p) => p.id === id || p.pilot === id);
+// how far the story has gone: lore paragraphs unlock by the chapter of the last finished mission (no spoilers)
+const doneCh = () => (S.mi > 0 ? CAMPAIGN[Math.min(S.mi, CAMPAIGN.length) - 1].ch : 0);
+const personParas = (p, upto) => (typeof p.body === 'string' ? [p.body] : (p.body || []).filter((x) => x.ch <= upto).map((x) => x.text));
+const mdLite = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)&gt; ?([^\n]*)/g, '$1<i class="q">$2</i>').replace(/\n+/g, '<br>');
+function personCard(id, opt = {}) {
+  const p = personOf(id); if (!p) return '';
+  const pid = p.pilot || p.id, sp = ATB.SP[pid], r = S.roster.find((x) => x.pilot === pid), up2 = opt.upto ?? Math.max(doneCh(), CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch);
+  const paras = personParas(p, up2), bond = pid !== 'kai' && r && S.b?.[pid] != null ? S.b[pid] : null;
+  return `<div class="pcard"><img src="art/cut/${pid}.webp" alt="" onerror="this.style.visibility='hidden'"><div><h3>${esc(p.t)}</h3><small>${esc(p.s || '')}</small>
+    ${(opt.short ? paras.slice(0, 1) : paras).map((x) => `<p>${mdLite(x)}</p>`).join('')}
+    ${r ? `<p class="pmeta">Lv${r.lv}・${esc(T().cls[clsOf(r)])}${bond != null ? `・羈絆 ${'♥'.repeat(Math.min(5, Math.floor(bond / 2)))}${'♡'.repeat(Math.max(0, 5 - Math.floor(bond / 2)))}` : ''}</p>` : ''}
+    ${sp && (r || opt.join) ? `<p class="psp">✦ 專屬技「${esc(sp.zh)}」（士氣 ${sp.need}）：${esc(sp.desc)}</p>` : ''}</div></div>`;
+}
+async function showPeople(ids, title, opt = {}) {
+  ids = ids.filter((id) => personOf(id)); if (!ids.length) return;
+  for (const id of ids) { S.seenP = S.seenP || []; const pid = personOf(id).pilot || personOf(id).id; if (!S.seenP.includes(pid)) S.seenP.push(pid); }
+  save();
+  await resultBox(`<h2>${esc(title)}</h2><div class="pcards">${ids.map((id) => personCard(id, opt)).join('')}</div>`, '繼續');
+}
+// the people who first appear in a chapter (lore entries of that chapter), not seen before
+function newFaces(ch) {
+  const seen = S.seenP || [];
+  return ALL_PEOPLE.filter((p) => (p.ch || 0) === ch && !seen.includes(p.pilot || p.id) && (p.pilot ? !PILOTS[p.pilot] || true : true)).map((p) => p.pilot || p.id);
+}
+const missionHint = (M) => STORY.m[M.id]?.hint || '';
+const missionGoal = (M) => (M.obj === 'boss' && M.boss ? T().winBoss(L(PILOTS[M.boss.pilot])) : '擊退敵人，走到★標記');
+// what to do now, at camp: the mission, then practical advice
+function campTips(M) {
+  const tips = [], idx = deployList({ slots: 4 }), party = idx.map((i) => S.roster[i]);
+  const avg = Math.round(party.reduce((a, r) => a + r.lv, 0) / Math.max(1, party.length)), inv = itemsOf();
+  const want = (M.lv || 1) + 1;
+  if (avg < want) tips.push(`隊伍平均 Lv${avg}，這一關的敵人大約 Lv${M.lv}～${(M.lv || 1) + 3}。可以先「🧭 巡邏」練幾級。`);
+  else tips.push(`隊伍平均 Lv${avg}，敵人大約 Lv${M.lv}～${(M.lv || 1) + 3}：準備好了。`);
+  if ((inv.kit || 0) < 3) tips.push('修理包不多了：到「🛒 商店」的「道具」補一些。');
+  if (curTier() >= 3 && !(inv.revive > 0)) tips.push('買一個「緊急重啟」，隊員倒下時可以救回來。');
+  if (BONDS.some((b) => bondOpen(S, b))) tips.push('「💬 隊員」有人想跟你說話（加深羈絆，戰鬥中會連攜攻擊和掩護）。');
+  const better = S.roster.length > 4 ? '「🔧 機庫」可以選這次出發的四個人。' : '';
+  if (better) tips.push(better);
+  return tips;
+}
+function guideBox(M) {
+  const prev = S.mi > 0 ? STORY.m[CAMPAIGN[S.mi - 1].id]?.recap : '';
+  const hint = missionHint(M);
+  return `<div class="guide"><div class="gnow"><b>📌 目前要做什麼</b>${hint ? `<p>${esc(hint)}</p>` : ''}<p class="ggoal">目標：${esc(missionGoal(M))}。準備好就按「▶ ${T().sortie}」。</p>
+    <ul>${campTips(M).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    ${prev ? `<details class="gprev"><summary>📜 上次的故事</summary><p>${esc(prev)}</p></details>` : ''}</div>`;
+}
+// the camp tab: the story so far, chapter by chapter, and everyone met
+function storyTab() {
+  const done = CAMPAIGN.slice(0, S.mi);
+  const byCh = []; for (const M of done) (byCh[M.ch] = byCh[M.ch] || []).push(M);
+  const story = byCh.map((ms, ch) => ms ? `<section><h3>${esc(L(CHAPTERS[ch]))}</h3>${ms.map((M) => `<p><b>${esc(L(M))}</b>　${esc(STORY.m[M.id]?.recap || '')}</p>`).join('')}</section>` : '').reverse().join('');
+  const cur = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)];
+  const met = [...new Set([...S.roster.map((r) => r.pilot), ...(S.seenP || [])])].filter((id) => personOf(id));
+  return `<div class="storytab"><div class="stl"><h3>現在：${esc(L(CHAPTERS[cur.ch]))}・${esc(L(cur))}</h3>${missionHint(cur) ? `<p>${esc(missionHint(cur))}</p>` : ''}${story || '<p>故事才剛開始。</p>'}</div>
+    <div class="str"><h3>人物（點一下看介紹）</h3><div class="plist">${met.map((id) => { const p = personOf(id); return `<button data-person="${p.pilot || p.id}"><img src="art/cut/${p.pilot || p.id}.webp" alt="" onerror="this.style.visibility='hidden'"><b>${esc(p.t)}</b><small>${esc(p.s || '')}</small></button>`; }).join('')}</div></div></div>`;
 }
 
 // ---------------------------------------------------------------- the base: hangar and shop
@@ -211,11 +276,13 @@ function base() {
       <div class="slots">${SLOT_ORDER.filter((s) => !(cls === 'spg' && s === 'wL')).map((s) => slotRow(r, s)).join('')}</div></div>
       <div class="wbar ${weight(r) > power(r) ? 'bad' : ''}">${t.weight} ${weight(r)} / ${t.power} ${power(r)}${weight(r) > power(r) ? ' — ' + t.overweight : loadEva(r) ? (prefs.lang === 'en' ? ` — light load, evasion +${loadEva(r)}` : `　輕裝：迴避 +${loadEva(r)}`) : ''}<i style="width:${Math.min(100, weight(r) / power(r) * 100)}%"></i></div>
       <div class="stats">${t.cls[cls]}・${t.armour} ${t.arm3[ITEM[r.body].armour || 'M']}・${t.moveN} ${ITEM[r.legs].move + (r.acc ? ITEM[r.acc].move || 0 : 0)}・${t.eva} ${ITEM[r.legs].eva}・HP ${PARTS.map((p) => ITEM[r[p]].hp).join(' / ')}${(PILOTS[r.pilot].skills || []).length ? `・★ ${PILOTS[r.pilot].skills.map((k) => `${L(SKILLS[k])}${r.lv < SKILLS[k].lv ? `(${t.lv}${SKILLS[k].lv})` : ''}`).join(' ')}` : ''}</div>${pilotBox(r)}`;
+  } else if (baseTab === 'story') {
+    body = storyTab();
   } else if (baseTab === 'squad') {
     const open = BONDS.filter((b) => bondOpen(S, b)), people = [...new Set(S.roster.map((r) => r.pilot))].filter((p) => Talk.NAMES[p]);
     body = `<div class="squad">${people.map((p) => { const mine = open.filter((b) => b.who === p); const lv = S.b?.[p] || 0;
       return `<div class="mate"><img src="${Talk.facePath(p)}" alt=""><div><b>${esc(Talk.NAMES[p])}</b><small>羈絆 ${'♥'.repeat(Math.min(5, Math.floor(lv / 2)))}${'♡'.repeat(Math.max(0, 5 - Math.floor(lv / 2)))}</small>
-      ${mine.length ? mine.map((b) => `<button data-bond="${b.id}">💬 ${esc(b.t)}</button>`).join('') : '<em>現在沒有想說的話。</em>'}</div></div>`; }).join('')}</div>`;
+      <button class="ghost small" data-person="${p}">👤 介紹</button>${mine.length ? mine.map((b) => `<button data-bond="${b.id}">💬 ${esc(b.t)}</button>`).join('') : '<em>現在沒有想說的話。</em>'}</div></div>`; }).join('')}</div>`;
   } else {
     const cats = ['items', ...Object.keys(t.shopCats).filter((c) => !['vbody', 'vpart', 'vweapon'].includes(c))], tier = curTier();
     const inCat = (x) => ({ body: x.kind === 'body' && x.cls === 'wanzer', arm: x.kind === 'arm', legs: x.kind === 'legs', hand: x.kind === 'weapon' && x.cat !== 'long' && !x.veh, shoulder: x.kind === 'weapon' && x.cat === 'long' && !x.veh,
@@ -233,7 +300,8 @@ function base() {
   const P = M.drawn ? { win: { type: M.win, turns: 0 } } : { win: { type: M.obj || 'all', turns: M.turns || 0 } };
   $('#screen').innerHTML = `<div class="base"><header><h2>${t.base}</h2><span class="money">💰 ${S.money.toLocaleString()}</span></header>
     <div class="next">${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${S.mi + 1}${colon()}<b>${esc(L(M))}</b> — ${esc(M.drawn && M.win === 'boss' ? t.winBoss(L(PILOTS[M.foes.find((f) => f.boss).pilot])) : M.obj === 'boss' ? t.winBoss(L(PILOTS[M.boss.pilot])) : objText(P.win))}${M.weather || WX_OF[M.id] ? `・${t.wx[M.weather || WX_OF[M.id]]}` : ''}</div>
-    <div class="tabs"><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button><button class="${baseTab === 'squad' ? 'on' : ''}" data-tab="squad">💬 隊員${BONDS.some((b) => bondOpen(S, b)) ? ' <i class="dot"></i>' : ''}</button><button data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button></div>
+    ${baseTab !== 'story' ? guideBox(M) : ''}
+    <div class="tabs"><button class="${baseTab === 'story' ? 'on' : ''}" data-tab="story">📜 劇情・人物</button><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button><button class="${baseTab === 'squad' ? 'on' : ''}" data-tab="squad">💬 隊員${BONDS.some((b) => bondOpen(S, b)) ? ' <i class="dot"></i>' : ''}</button><button data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button></div>
     ${body}<div class="go"><button class="big" data-act="sortie" ${over.length ? 'disabled' : ''}>▶ ${t.sortie}${over.length ? `<small>${over.map((x) => L(PILOTS[x.pilot])).join(', ')}${colon()}${t.overweight}</small>` : ''}</button>
     <button class="big ghost" data-act="patrol" ${over.length ? 'disabled' : ''}>🧭 ${t.patrol}<small>${t.patrolHint}</small></button></div></div>`;
   $('#screen').hidden = false;
@@ -334,14 +402,14 @@ function preview() {
     <div class="c">${cw ? `${t.counter}${colon()}${esc(cw.slot === 'fist' ? L(cw.w) : iname(cw.w.id))} ${t.hit} ${hitChance(d, cw, a, B.map)}%` : t.noCounter}</div>
     <button class="fire" data-act="fire">💥 ${t.fire}</button><button class="ghost" data-act="untarget">${t.back}</button></div>`);
 }
-function walk(u, path) {
+function walk(u, path, dur = 230) {
   return new Promise(async (res) => {
     const A = u.anim || (u.anim = { phase: 0, walk: 0 }); A.moving = true; let n = 0;
     if (path.length) u.moved = true;
     for (const s of path) {
       const fx2 = u.x, fy = u.y, fh = W3.heightOf(B.map[fy][fx2]), th = W3.heightOf(B.map[s.y][s.x]);
       u.dir = Math.atan2(s.x - fx2, s.y - fy);
-      const t0 = performance.now(), dur = 230, ph0 = A.phase;
+      const t0 = performance.now(), ph0 = A.phase;
       u.x = s.x; u.y = s.y;
       // one step per square; the legs make half a stride in that time, so the feet keep pace with the ground
       await new Promise((r) => { const tick = () => { const k = Math.min(1, (performance.now() - t0) / dur); u.vx = fx2 + (s.x - fx2) * k; u.vy = fy + (s.y - fy) * k; u.vh = fh + (th - fh) * Math.min(1, k * 1.6); A.phase = ph0 + k * Math.PI; if (k < 1) requestAnimationFrame(tick); else r(); }; tick(); });
@@ -648,13 +716,29 @@ function startField(M, isPatrol = false) {
   hideAll(); mode = 'field'; resize(); W3.load(FB); W3.focus(leader.x, leader.y);
   playMusic(CAMPAIGN.indexOf(M) >= 20 ? 'battle2' : 'brief');
   fieldHud();
+  if (!S.fieldHelp) { S.fieldHelp = true; save(); setTimeout(() => fieldHint(), 600); }
 }
 function fieldHud() {
   if (!FB) return; const t = T(), alive = FB.party.filter(ATB.up).length;
   $('#hud').innerHTML = `<div class="hl"><b>${esc(L(FB.M))}</b><span>${FB.patrol ? '巡邏：自由探索，走到★回營地' : FB.Fd.boss ? `目標：擊敗${esc(L(PILOTS[FB.Fd.keyTeam[0].pilot]))}（★）` : '目標：抵達★標記'}</span>
-    <small class="fparty">${FB.party.map((u) => `<span class="${ATB.up(u) ? '' : 'ko'}">${esc(u.name)} ${u.hpN}/${u.mhp}</span>`).join('')}</small></div>
-    <div class="hr"><button data-act="fitems">🎒 道具</button><button data-act="auto" class="${prefs.auto ? 'on' : ''}">🤖 ${t.auto}${colon()}${prefs.auto ? t.on : t.off}</button><button data-act="codex">📖</button><button data-act="rotl">⟲</button><button data-act="rotr">⟳</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button><button data-act="fquit">回營地</button></div>`;
+    ${FB.patrol ? '' : `<small class="fhint">${esc(fieldHintShort())}</small>`}<small class="fparty">${FB.party.map((u) => `<span class="${ATB.up(u) ? '' : 'ko'}">${esc(u.name)} ${u.hpN}/${u.mhp}</span>`).join('')}</small></div>
+    <div class="hr"><button data-act="fhint">❓ 提示</button><button data-act="fitems">🎒 道具</button><button data-act="auto" class="${prefs.auto ? 'on' : ''}">🤖 ${t.auto}${colon()}${prefs.auto ? t.on : t.off}</button><button data-act="codex">📖</button><button data-act="rotl">⟲</button><button data-act="rotr">⟳</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button><button data-act="fquit">回營地</button></div>`;
   $('#hud').hidden = false; void alive;
+}
+// where the ★ is, in screen words (the camera looks along (-sin θ, -cos θ))
+function starWhere() {
+  const g = FB.Fd.goal; if (!g) return '';
+  const dx = g[0] - FB.leader.x, dy = g[1] - FB.leader.y, n = Math.abs(dx) + Math.abs(dy); if (n <= 1) return '★ 就在旁邊';
+  const th = W3.camera3d.theta, upv = [-Math.sin(th), -Math.cos(th)], rt = [Math.cos(th), -Math.sin(th)];
+  const u = dx * upv[0] + dy * upv[1], r = dx * rt[0] + dy * rt[1];
+  const dir = Math.abs(u) > Math.abs(r) * 2 ? (u > 0 ? '上方' : '下方') : Math.abs(r) > Math.abs(u) * 2 ? (r > 0 ? '右邊' : '左邊') : (u > 0 ? '上' : '下') + (r > 0 ? '右' : '左') + '方';
+  return `★ 在畫面${dir}，約 ${n} 格`;
+}
+function fieldHintShort() { const ch = FB.Fd.chests.filter((c) => !c.open).length; return `${starWhere()}${ch ? `・補給箱還有 ${ch} 個` : ''}`; }
+async function fieldHint() {
+  const M = FB.M, hint = FB.patrol ? '巡邏：在附近自由走動，遇敵練等級、撿補給箱。走到★就回營地。' : missionHint(M);
+  await resultBox(`<h2>📌 目前要做什麼</h2>${hint ? `<p class="tl">${esc(hint)}</p>` : ''}<p class="tl"><b>目標：</b>${esc(FB.patrol ? '走到★回營地' : missionGoal(M))}。${esc(starWhere())}。</p>
+    <ul class="tl"><li>點地面移動，或用方向鍵／WASD（按住會一直走）。拖曳旋轉視角。</li><li>走越久越容易遇敵；打不過可以選「撤退」（關鍵戰不行）。</li><li>綠色標記是補給箱，走到旁邊就會打開。</li><li>到★之前會先緊急整備：損傷修好一半、倒下的重啟、彈藥補滿。</li><li>「🎒 道具」可以在路上修理；「🤖 自動戰鬥」讓電腦下指令，戰鬥中右上角的 ⏩ 可以加速。</li></ul>`, '知道了');
 }
 function fieldHL() {
   const h = new Map(), W = FB.map[0].length;
@@ -670,9 +754,10 @@ async function fieldWalk(path) {
   while (FB && FB.path && FB.path.length && mode === 'field') {
     const s = FB.path.shift(), u = FB.leader;
     if (FB.units.some((o) => o !== u && o.x === s.x && o.y === s.y)) { FB.path = null; break; }
-    await walk(u, [s]); W3.focus(u.x, u.y);
+    await walk(u, [s], 140); W3.focus(u.x, u.y); const fh = $('#hud .fhint'); if (fh) fh.textContent = fieldHintShort();
     FB.steps++; FB.sinceEnc++;
     if (FB.newPath) { FB.path = FB.newPath; FB.newPath = null; }
+    if (!FB.path.length && heldDir != null) { const st = keyStep(heldDir); if (st) FB.path.push(st); }
     if (await afterStep()) { FB.path = null; break; }
   }
   if (FB) { FB.walking = false; FB.path = null; }
@@ -726,7 +811,8 @@ async function missionDone() {
   $('#hud').hidden = true; FB = null; B = null; mode = 'brief'; hideAll();
   $('#screen').innerHTML = `<div class="brief"><h1>${esc(L(M))}</h1></div>`; $('#screen').hidden = false;
   await story(lines(storyOf(M).after));
-  for (const id of M.join || []) addPilot(id);
+  const joinedA = (M.join || []).filter((id) => addPilot(id));
+  if (joinedA.length) await showPeople(joinedA, '新隊員加入', { join: true });
   for (const id of M.leave || []) removePilot(id);
   if (S.mi >= CAMPAIGN.length) { $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.theEnd}</p><button class="big" data-act="title">OK</button></div>`; return; }
   briefing();
@@ -741,10 +827,11 @@ async function runATB(foeKits, opt) {
   const Bt = ATB.newBattle(party, foes, { boss: !!opt.boss, bonds: S.b || {} });
   AB = { B: Bt, opt, said: {}, acts: 0, downSaid: {} };
   const ground = FB.map[FB.leader.y][FB.leader.x];
+  A3.setSpeed(prefs.atbSpeed || 1);
   A3.start(Bt, { theme: FB.M.theme || 'hills', weather: FB.M.weather || 'clear', ground });
-  mode = 'atb'; $('#hud').hidden = true; $('#atb').hidden = false; atbPanel(true);
+  mode = 'atb'; $('#hud').hidden = true; $('#atb').hidden = false; atbPanel(true); atbBar();
   sfx('start'); playMusic(opt.boss ? 'battle2' : 'battle');
-  banner(opt.boss ? '⚠ 關鍵戰' : '遭遇敵人！'); await wait(700);
+  banner(opt.boss ? '⚠ 關鍵戰' : '遭遇敵人！'); await wait(700 / (prefs.atbSpeed || 1));
   if (opt.key && (FB.M.boss || storyOf(FB.M).battle.boss)) await story(lines({ zh: storyOf(FB.M).battle.boss || [] }));
   let last = performance.now();
   while (!ATB.outcome(Bt)) {
@@ -756,7 +843,7 @@ async function runATB(foeKits, opt) {
     if (!ATB.up(u)) { u.atb = 0; await afterSteps(Bt); continue; }
     AB.acting = u;
     let steps;
-    if (u.side === 'e' || prefs.auto) { await wait(150); steps = ATB.autoAct(Bt, u, itemsOf()); }
+    if (u.side === 'e' || prefs.auto) { await wait(150 / (prefs.atbSpeed || 1)); steps = ATB.autoAct(Bt, u, itemsOf()); }
     else steps = await command(u);
     AB.acting = null; AB.cursor = null;
     for (const s of steps) await showStep(s);
@@ -773,7 +860,8 @@ async function runATB(foeKits, opt) {
     for (const u of party) { const before = u.lv; if (learn(u) && ATB.up(u)) { const m0 = u.mhp; const k = 1 + (u.lv - 1) * 0.05, k0 = 1 + (before - 1) * 0.05; u.mhp = Math.round(u.mhp * k / k0); u.hpN += u.mhp - m0; ups.push(`${u.name} Lv${u.lv}`); } }
     const got = []; for (const f of foes) if (Math.random() < (f.boss ? 0.7 : 0.12)) { const pool = ['wR', 'wL', 'sh', 'armL', 'legs'].map((s2) => f[s2]).filter((id) => id && ITEM[id]?.price); if (pool.length) { const id = pool[Math.floor(Math.random() * pool.length)]; S.inv[id] = (S.inv[id] || 0) + 1; got.push(iname(id)); } }
     writeBack();
-    await resultBox(`<h1>${opt.key ? T().victory : '勝利！'}</h1><p>經驗 ${r.exp}・💰 ${r.money.toLocaleString()}</p>${ups.length ? `<p class="lvup">升級！${ups.join('、')}</p>` : ''}${got.length ? `<p class="loot">戰利品：${got.join('、')}</p>` : ''}`, '繼續');
+    if (prefs.auto && !opt.key) { banner(`勝利！經驗 ${r.exp}・💰 ${r.money.toLocaleString()}${ups.length ? '・升級！' + ups.join('、') : ''}${got.length ? '・' + got.join('、') : ''}`); await wait(1100); }
+    else await resultBox(`<h1>${opt.key ? T().victory : '勝利！'}</h1><p>經驗 ${r.exp}・💰 ${r.money.toLocaleString()}</p>${ups.length ? `<p class="lvup">升級！${ups.join('、')}</p>` : ''}${got.length ? `<p class="loot">戰利品：${got.join('、')}</p>` : ''}`, '繼續');
   } else if (o === 'fled') { banner('成功撤退'); await wait(600); }
   // the knocked out stay down until revived or back at camp; nobody up means it is over
   $('#atb').hidden = true; AB = null;
@@ -794,6 +882,11 @@ async function afterSteps(Bt) {
   for (const u of Bt.party) if (!ATB.up(u) && !AB.downSaid[u.pilot]) { AB.downSaid[u.pilot] = true; const line = Talk.DOWN[u.pilot]; if (line && !FB.patrol) await story([line]); }
   for (const u of Bt.party) if (ATB.up(u)) AB.downSaid[u.pilot] = false;
 }
+// the top-right buttons: auto battle and speed
+function atbBar() {
+  const sp = prefs.atbSpeed || 1;
+  $('#atbbar').innerHTML = `<button data-act="atbauto" class="${prefs.auto ? 'on' : ''}">🤖 自動：${prefs.auto ? '開' : '關'}</button><button data-act="atbspeed" class="${sp > 1 ? 'on' : ''}">⏩ ×${sp}</button>`;
+}
 // the bottom window: enemies on the left, the party on the right with their gauges
 function atbPanel(full) {
   if (!AB) return; const Bt = AB.B;
@@ -809,7 +902,8 @@ function atbPanel(full) {
 function command(u) {
   return new Promise((done) => {
     const Bt = AB.B, cmd = $('#atbcmd'), ws = weaponsOf(u), inv = itemsOf();
-    const finish = (steps) => { cmd.hidden = true; AB.cursor = null; AB.pick = null; done(steps); };
+    const finish = (steps) => { cmd.hidden = true; AB.cursor = null; AB.pick = null; AB.cmdAuto = null; done(steps); };
+    AB.cmdAuto = () => finish(ATB.autoAct(Bt, u, inv));
     const main = () => {
       const sp = ATB.spOf(u);
       cmd.innerHTML = `<div class="who">${esc(u.name)}</div>
@@ -899,14 +993,21 @@ gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
 gl.addEventListener('wheel', (e) => { if (mode !== 'battle' && mode !== 'field') return; e.preventDefault(); W3.zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
 cv.addEventListener('click', (e) => { if (mode !== 'atb' || !AB?.pick) return; const r = cv.getBoundingClientRect(), u = A3.unitAt(e.clientX - r.left, e.clientY - r.top, VW, VH); if (u) AB.pick(u); });
 document.addEventListener('keydown', (e) => {
-  if (mode !== 'field' || !FB || FB.walking || !$('#result').hidden || !$('#story').hidden) return;
-  const k = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 }[e.key]; if (k == null) return; e.preventDefault();
+  const k = KEYDIR[e.key]; if (k == null || mode !== 'field' || !FB) return; e.preventDefault(); heldDir = k;
+  if (FB.walking || !$('#result').hidden || !$('#story').hidden) return;
+  const st = keyStep(k); if (st) fieldWalk([st]);
+});
+document.addEventListener('keyup', (e) => { if (KEYDIR[e.key] === heldDir) heldDir = null; });
+window.addEventListener('blur', () => { heldDir = null; });
+const KEYDIR = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 };
+let heldDir = null;
+function keyStep(k) {
   // screen directions on the grid: the camera looks along (-sin θ, -cos θ)
   const th = W3.camera3d.theta, up = [-Math.sin(th), -Math.cos(th)], rt = [Math.cos(th), -Math.sin(th)];
   const v = [up, rt, [-up[0], -up[1]], [-rt[0], -rt[1]]][k], st = Math.abs(v[0]) > Math.abs(v[1]) ? [Math.sign(v[0]), 0] : [0, Math.sign(v[1])];
   const x = FB.leader.x + st[0], y = FB.leader.y + st[1];
-  if (passable(FB.map, x, y)) fieldWalk([{ x, y }]);
-});
+  return passable(FB.map, x, y) && !FB.units.some((o) => o !== FB.leader && alive(o) && o.x === x && o.y === y && !o.obj) ? { x, y } : null;
+}
 document.addEventListener('keydown', (e) => { if (mode !== 'battle') return; if ((e.key === 'a' || e.key === 'A') && B) toggleAuto(); if (e.key === 'q' || e.key === 'Q') W3.snap(-Math.PI / 4); if (e.key === 'e' || e.key === 'E') W3.snap(Math.PI / 4); });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -919,6 +1020,8 @@ document.addEventListener('click', async (e) => {
   else if (a === 'gfx') { prefs.gfx = GFX.hi ? 'pixel' : 'hi'; savePrefs(); location.reload(); }
   else if (a === 'lang') { prefs.lang = prefs.lang === 'en' ? 'zh' : 'en'; savePrefs(); document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant'; mode === 'base' ? base() : title(); }
   else if (b.dataset.tab) { baseTab = b.dataset.tab; base(); }
+  else if (b.dataset.person) { await resultBox(`<div class="pcards">${personCard(b.dataset.person)}</div>`, '關閉'); }
+  else if (a === 'fhint' && FB) await fieldHint();
   else if (b.dataset.bond) { const bd = BONDS.find((x) => x.id === b.dataset.bond); if (bd) (async () => { hideAll(); await story(bd.lines); S.seen = S.seen || {}; S.seen[bd.id] = true; Talk.apply(S, bd.who + '+1'); save(); base(); })(); }
   else if (b.dataset.scat) { shopCat = b.dataset.scat; shopPage = 0; base(); }
   else if (b.dataset.spage) { shopPage = Math.max(0, shopPage + +b.dataset.spage); base(); }
@@ -933,6 +1036,8 @@ document.addEventListener('click', async (e) => {
   else if (b.dataset.sell) { const x = ITEM[b.dataset.sell]; S.inv[x.id]--; if (!S.inv[x.id]) delete S.inv[x.id]; S.money += Math.floor(x.price / 2); save(); sfx('buy'); base(); }
   else if (a === 'sortie') startField(CAMPAIGN[S.mi]);
   else if (a === 'anim') { prefs.anim = !prefs.anim; savePrefs(); hud(); }
+  else if (a === 'atbauto' && AB) { prefs.auto = !prefs.auto; savePrefs(); atbBar(); if (prefs.auto && AB.cmdAuto) AB.cmdAuto(); }
+  else if (a === 'atbspeed' && AB) { prefs.atbSpeed = { 1: 2, 2: 4, 4: 1 }[prefs.atbSpeed || 1]; savePrefs(); A3.setSpeed(prefs.atbSpeed); atbBar(); }
   else if (a === 'auto' && (mode === 'field' || mode === 'atb')) { prefs.auto = !prefs.auto; savePrefs(); if (mode === 'field') fieldHud(); banner(`🤖 ${T().auto}${colon()}${prefs.auto ? T().on : T().off}`); }
   else if (a === 'auto' && B) toggleAuto();
   else if (a === 'mute') { setMute(!muted()); if (mode === 'field') fieldHud(); else hud(); }

@@ -18,6 +18,8 @@ An ATB mech RPG version of [銀海戰記](https://ywchen0711.github.io/silversea
   - **Combo attacks:** a friend with bond 3 or more may join your attack.
   - **Cover:** a friend with bond 5 or more takes the hit for a badly damaged comrade.
   - Shared EXP (more for stronger foes), money and salvage after each win; damage stays until camp.
+- **Guidance:** the camp shows 「📌 目前要做什麼」 for the next mission (a spoiler-free hint per mission, the goal, level and supply advice) and the last mission's recap; the field has a ❓ help box and shows where the ★ is. The 📜 劇情・人物 tab lists the story so far and everyone met; character cards (portrait, profile unlocked as the story goes, signature skill) pop up for each chapter's new faces and every new squad member.
+- **Speed:** walking is quick and holding an arrow key keeps walking; in battle, 🤖 auto and ⏩ ×1/×2/×4 sit at the top right, and auto-won skirmishes skip the result box.
 - **Camp:** hangar (parts and paint), shop (parts and consumables), squad talks, patrols for extra levels.
 
 Story text is in Chinese only.

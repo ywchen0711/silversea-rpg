@@ -4,8 +4,8 @@ import { CAMPAIGN, JOINERS } from '../js/campaign.js?v=23';
 import { enemyKit, rng } from '../js/mapgen.js?v=23';
 import { learn } from '../js/rules.js?v=23';
 import { START, PILOTS } from '../js/data.js?v=23';
-import { fighter, newBattle, tick, beginTurn, autoAct, outcome, up, setRandom, rewards, restBeforeKey } from '../js/rpg/atb.js?v=1';
-import { makeField, formation } from '../js/rpg/field.js?v=1';
+import { fighter, newBattle, tick, beginTurn, autoAct, outcome, up, setRandom, rewards, restBeforeKey } from '../js/rpg/atb.js?v=2';
+import { makeField, formation } from '../js/rpg/field.js?v=2';
 
 const [from = 0, to = CAMPAIGN.length - 1, runs = 4] = process.argv.slice(2).map(Number);
 const ROLE = { kai: 'assault', sera: 'sniper', barto: 'heavy', holt: 'heavy', dora: 'heavy', theo: 'sniper', alex: 'brawler', rein: 'brawler' };

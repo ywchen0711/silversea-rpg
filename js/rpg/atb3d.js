@@ -1,7 +1,7 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
 import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=23';
-import * as W3 from '../world3d.js?v=23';
+import * as W3 from '../world3d.js?v=24';
 import { P, hash } from '../render.js?v=23';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
@@ -77,7 +77,10 @@ function setSky(weather, theme) {
 const PARTY_AT = (i) => ({ x: 2.2 + i * 0.55, z: -2.5 + i * 1.75 });
 const FOE_AT = (j, n) => ({ x: -2.3 - (j % 2) * 1.3, z: (n === 1 ? 0 : -2.3 + j * (4.6 / Math.max(1, n - 1))) });
 let units = [], groundKey2 = '', fxList = [], startT = 0;
-const now = () => performance.now() / 1000;
+// a clock that runs faster at ×2 / ×4, so every animation speeds up together
+let SPEED = 1, vt = 0, lastP = performance.now() / 1000;
+export const setSpeed = (k) => { now(); SPEED = k; };
+const now = () => { const p = performance.now() / 1000; vt += (p - lastP) * SPEED; lastP = p; return vt; };
 export function start(B, opt = {}) {
   if (!scn) { init(); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); sun.position.set(-3, 7, 5); }
   setSky(opt.weather || 'clear', opt.theme || 'hills');
@@ -105,7 +108,7 @@ const up = (u) => u.hpN > 0;
 const V = (u) => units.find((x) => x.u === u);
 const lerp = (a, b, k) => a + (b - a) * k;
 const sm = (k) => k * k * (3 - 2 * k);
-const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const wait = (s) => new Promise((r) => setTimeout(r, s * 1000 / SPEED));
 // how long a shot flies, by the look of the weapon
 const flyT = (w) => ({ bullet: 0.1, pellets: 0.09, shell: 0.12, rail: 0.06, rocket: 0.3, missile: 0.5, grenade: 0.4, flame: 0.18, artillery: 0.7, flak: 0.14 })[w?.fx] ?? (w?.cat === 'long' ? 0.5 : 0.12);
 
@@ -135,8 +138,8 @@ async function playAttack(st) {
     a.off = 0.35; a.aim = 1; await wait(0.25);
     const gap = w.cat === 'long' ? 0.18 : st.hits.length > 6 ? 0.06 : 0.1, fly = flyT(w);
     for (const [i, h] of st.hits.entries()) {
-      setTimeout(() => { a.muzzle = now(); fxList.push({ kind: w.cat === 'long' || w.fx === 'rocket' || w.fx === 'missile' || w.fx === 'grenade' || w.fx === 'artillery' ? 'missile' : w.fx === 'flame' ? 'flame' : 'tracer', from: st.a, to: h.d, t0: now(), dur: fly, miss: h.miss, arc: w.indirect || w.fx === 'artillery' || w.fx === 'grenade' }); }, i * gap * 1000);
-      setTimeout(() => impact(h, w), (i * gap + fly) * 1000);
+      setTimeout(() => { a.muzzle = now(); fxList.push({ kind: w.cat === 'long' || w.fx === 'rocket' || w.fx === 'missile' || w.fx === 'grenade' || w.fx === 'artillery' ? 'missile' : w.fx === 'flame' ? 'flame' : 'tracer', from: st.a, to: h.d, t0: now(), dur: fly, miss: h.miss, arc: w.indirect || w.fx === 'artillery' || w.fx === 'grenade' }); }, i * gap * 1000 / SPEED);
+      setTimeout(() => impact(h, w), (i * gap + fly) * 1000 / SPEED);
     }
     await wait((st.hits.length - 1) * gap + fly + 0.45);
     a.aim = 0; a.off = 0;
