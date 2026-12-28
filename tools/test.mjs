@@ -3,7 +3,7 @@ import fs from 'fs';
 import { START, ITEM, PILOTS } from '../js/data.js?v=23';
 import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS } from '../js/campaign.js?v=23';
 import { buildMission } from '../js/mapgen.js?v=23';
-import { weight, power } from '../js/rules.js?v=23';
+import { weight, power } from '../js/rules.js?v=24';
 import { STORY } from '../js/story/index.js?v=2';
 import { BONDS } from '../js/bonds.js?v=2';
 import { check, parse, FACE } from '../js/talk.js?v=3';

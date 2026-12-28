@@ -1,7 +1,7 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
 import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=23';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=23';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=24';
 import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
 import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
 import { STORY } from './story/index.js?v=25';
@@ -16,9 +16,9 @@ import * as W3 from './world3d.js?v=25';
 import * as Talk from './talk.js?v=3';
 import { BONDS, bondOpen } from './bonds.js?v=2';
 import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
-import * as ATB from './rpg/atb.js?v=2';
+import * as ATB from './rpg/atb.js?v=3';
 import { CAMP } from './rpg/camptalk.js?v=1';
-import * as A3 from './rpg/atb3d.js?v=2';
+import * as A3 from './rpg/atb3d.js?v=3';
 import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=2';
 import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
 import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=23';
@@ -1003,8 +1003,8 @@ function atbPanel(full) {
   const nowT = performance.now(); if (!full && nowT - (AB.pt || 0) < 80) return; AB.pt = nowT;
   const el = $('#atbpan');
   if (full || !el.firstChild) {
-    el.innerHTML = `<div class="foes">${Bt.foes.map((u, i) => `<div class="fn ${ATB.up(u) ? '' : 'gone'}" data-f="${i}">${esc(u.boss ? '★' + u.name : u.name)}${u.boss ? `<i class="bhp"><s style="width:${u.hpShow / u.mhp * 100}%"></s></i>` : ''}</div>`).join('')}</div>
-    <div class="pty">${Bt.party.map((u, i) => `<div class="pr ${ATB.up(u) ? '' : 'ko'} ${u.hpN < u.mhp * 0.25 && ATB.up(u) ? 'low' : ''}" data-p="${i}"><b>${esc(u.name)}</b><span class="hp">${Math.max(0, Math.round(u.hpShow ?? u.hpN))}<small>/${u.mhp}</small></span><i class="atb"><s></s></i><em class="wl">士氣 ${willOf(u)}${ATB.canSP(u) ? ' ✦' : ''}</em></div>`).join('')}</div>`;
+    el.innerHTML = `<div class="foes">${Bt.foes.map((u, i) => `<div class="fn ${ATB.up(u) ? '' : 'gone'}" data-f="${i}">${esc(u.boss ? '★' + u.name : u.name)}${ATB.up(u) && ATB.brokenParts(u).length ? `<span class="brk"> ✕${ATB.brokenParts(u).map((p) => ATB.PART_ZH(u, p)).join('・')}</span>` : ''}${u.boss ? `<i class="bhp"><s style="width:${u.hpShow / u.mhp * 100}%"></s></i>` : ''}</div>`).join('')}</div>
+    <div class="pty">${Bt.party.map((u, i) => `<div class="pr ${ATB.up(u) ? '' : 'ko'} ${u.hpN < u.mhp * 0.25 && ATB.up(u) ? 'low' : ''}" data-p="${i}"><b>${esc(u.name)}</b><span class="hp">${Math.max(0, Math.round(u.hpShow ?? u.hpN))}<small>/${u.mhp}</small></span><i class="atb"><s></s></i><em class="wl">士氣 ${willOf(u)}${ATB.canSP(u) ? ' ✦' : ''}${ATB.brokenParts(u).length ? `<br><span class="brk">✕${ATB.brokenParts(u).map((p) => ATB.PART_ZH(u, p)).join('・')}</span>` : ''}</em></div>`).join('')}</div>`;
   }
   el.querySelectorAll('.pr').forEach((r, i) => { const u = Bt.party[i]; r.querySelector('.atb s').style.width = (u.atb) + '%'; r.querySelector('.atb').classList.toggle('full', u.atb >= 100); r.querySelector('.hp').firstChild.nodeValue = Math.max(0, Math.round(u.hpShow ?? u.hpN)); });
 }
@@ -1032,7 +1032,7 @@ function command(u) {
       cmd.onmouseover = (e) => { const b = e.target.closest('[data-t]'); if (b) AB.cursor = list[+b.dataset.t]; };
       cmd.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t != null) then(list[+b.dataset.t]); else if (b.dataset.c === 'back') { AB.cursor = null; AB.pick = null; cmd.onclick = onMain; cmd.onmouseover = null; main(); } };
     };
-    const weapon = (wi) => { const w = ws[wi]; if (ATB.isAoe(w)) finish(ATB.attack(Bt, u, wi)); else target('foe', (d) => finish(ATB.attack(Bt, u, wi, d))); };
+    const weapon = (wi) => { const w = ws[wi]; if (!w) return finish(ATB.defend(Bt, u)); if (ATB.isAoe(w)) finish(ATB.attack(Bt, u, wi)); else target('foe', (d) => finish(ATB.attack(Bt, u, wi, d))); };
     const onMain = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return; const c = b.dataset.c; sfx('click');
       if (c === 'atk') weapon(0);

@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=23';
 import * as W3 from '../world3d.js?v=25';
 import { P, hash } from '../render.js?v=23';
+import { PART_ZH } from './atb.js?v=3';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
 function pixTex(w, h, paint, fine) {
@@ -97,7 +98,7 @@ export function start(B, opt = {}) {
     const m = buildMech(u), holder = new THREE.Group(); holder.add(m.group); m.holder = holder; m.bar.visible = m.star.visible = m.mark.visible = false;
     if (u.boss) holder.scale.setScalar(1.25);
     holder.position.set(at.x, 0, at.z); scn.add(holder);
-    units.push({ u, m, home: at, side, off: 0, aim: 0, muzzle: 0, flinch: -9, swing: 0, guard: 0, dead: up(u) ? 0 : 1, ph: Math.random() * 6 });
+    units.push({ u, m, home: at, side, off: 0, aim: 0, muzzle: 0, flinch: -9, swing: 0, guard: 0, dead: up(u) ? 0 : 1, ph: Math.random() * 6, hpS: { ...u.hp }, hitPart: 'body' });
     u.hpShow = u.hpN;
   };
   B.party.forEach((u, i) => place(u, PARTY_AT(i), 'p'));
@@ -117,8 +118,8 @@ export async function play(st) {
   if (st.kind === 'attack' && st.w) return playAttack(st);
   if (st.kind === 'burn') { const v = V(st.u); if (v) { v.flinch = now(); pop(st.u, '-' + st.dmg, '#d08040'); st.u.hpShow = st.u.hpN; } return wait(0.6); }
   if (st.kind === 'defend') { const v = V(st.a); if (v) v.guard = 1; pop(st.a, '防禦', '#a8c0d8'); return wait(0.5); }
-  if (st.kind === 'item') { const tg = st.target || st.a; for (const u of units.map((x) => x.u)) if (u.hpShow !== u.hpN && u.hpN > u.hpShow) { pop(u, '+' + (u.hpN - u.hpShow), '#90c890'); u.hpShow = u.hpN; const v = V(u); if (v && up(u)) v.dead = 0; } void tg; return wait(0.6); }
-  if (st.kind === 'sp') { const v = V(st.a); if (v) { v.off = 0.3; fxList.push({ kind: 'ring', u: st.a, t0: now(), dur: 0.8 }); } await wait(0.9); for (const u of units.map((x) => x.u)) if (u.hpN > u.hpShow) { pop(u, '+' + (u.hpN - u.hpShow), '#90c890'); u.hpShow = u.hpN; const vv = V(u); if (vv && up(u)) vv.dead = 0; } if (v) v.off = 0; return; }
+  if (st.kind === 'item') { const tg = st.target || st.a; for (const u of units.map((x) => x.u)) if (u.hpShow !== u.hpN && u.hpN > u.hpShow) { pop(u, '+' + (u.hpN - u.hpShow), '#90c890'); u.hpShow = u.hpN; const v = V(u); if (v && up(u)) v.dead = 0; } for (const v of units) v.hpS = { ...v.u.hp }; void tg; return wait(0.6); }
+  if (st.kind === 'sp') { const v = V(st.a); if (v) { v.off = 0.3; fxList.push({ kind: 'ring', u: st.a, t0: now(), dur: 0.8 }); } await wait(0.9); for (const u of units.map((x) => x.u)) if (u.hpN > u.hpShow) { pop(u, '+' + (u.hpN - u.hpShow), '#90c890'); u.hpShow = u.hpN; const vv = V(u); if (vv && up(u)) vv.dead = 0; } for (const vv of units) vv.hpS = { ...vv.u.hp }; if (v) v.off = 0; return; }
   if (st.kind === 'flee') return wait(0.6);
   return wait(0.2);
 }
@@ -144,17 +145,24 @@ async function playAttack(st) {
     await wait((st.hits.length - 1) * gap + fly + 0.45);
     a.aim = 0; a.off = 0;
   }
-  for (const d of targets) if (!up(d)) { const v = V(d); if (v) v.dyingAt = now(); }
+  for (const d of targets) if (!up(d)) { const v = V(d); if (v && !v.dyingAt) { v.dyingAt = now(); fxList.push({ kind: 'wreck', u: d, t0: now(), dur: 1.2, bits: Array.from({ length: 14 }, () => ({ vx: (Math.random() - 0.5) * 320, vy: -150 - Math.random() * 240, r: Math.random() * 6, s: 3 + Math.random() * 6 })) }); shakeT = now(); } }
   if (targets.some((d) => !up(d))) await wait(0.6);
 }
 function impact(h, w) {
   const v = V(h.d); if (!v) return;
   if (h.miss) { pop(h.d, 'Miss', '#c8c8b8'); v.dodge = now(); return; }
-  v.flinch = now(); h.d.hpShow = Math.max(h.d.hpN, h.d.hpShow - h.dmg);
-  fxList.push({ kind: 'boom', u: h.d, t0: now(), dur: w.cat === 'short' && w.fx !== 'shell' ? 0.25 : 0.5, big: w.cat !== 'short' || h.crit });
+  v.flinch = now(); v.hitPart = h.part || 'body'; v.heavy = w.cat !== 'short' || h.crit; h.d.hpShow = Math.max(h.d.hpN, h.d.hpShow - h.dmg);
+  if (h.hp) v.hpS = { ...h.hp };
+  fxList.push({ kind: 'boom', u: h.d, part: v.hitPart, t0: now(), dur: w.cat === 'short' && w.fx !== 'shell' ? 0.25 : 0.5, big: w.cat !== 'short' || h.crit });
   pop(h.d, String(h.dmg), h.crit ? '#e8c060' : '#e8e0c8', h.crit);
+  // a part torn off: a bigger blast, pieces flying, and it keeps smoking
+  if (h.broke) {
+    fxList.push({ kind: 'break', u: h.d, part: h.part, t0: now(), dur: 1.3, bits: Array.from({ length: 10 }, () => ({ vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 200, r: Math.random() * 6, s: 3 + Math.random() * 5 })) });
+    pops.push({ u: h.d, text: h.crash ? '墜落！' : `${PART_ZH(h.d, h.part)}破壞！`, col: '#e0a060', big: true, t0: now() + 0.05, dx: 0, dy: -26 });
+    shakeT = now();
+  }
 }
-const pops = [];
+const pops = []; let shakeT = -9;
 function pop(u, text, col, big) { pops.push({ u, text, col, big, t0: now(), dx: (Math.random() - 0.5) * 24 }); }
 
 // pose everything, render, then draw the flat effects on the 2D canvas g (w × h css px)
@@ -164,13 +172,16 @@ export function render(g, W, H, opt = {}) {
   const t = now(), { w, h } = W3.viewSize(), aspect = w / h;
   cmr.aspect = aspect; cmr.fov = 30;
   const d = Math.max(12.5, 10 / (2 * Math.tan(THREE.MathUtils.degToRad(15)) * aspect));
-  cmr.position.set(0.4, d * 0.34, d); cmr.lookAt(0.2, 0.35, 0.5); cmr.updateProjectionMatrix();
+  const sk = t - shakeT < 0.35 ? (1 - (t - shakeT) / 0.35) * 0.09 : 0;
+  cmr.position.set(0.4 + (Math.random() - 0.5) * sk, d * 0.34 + (Math.random() - 0.5) * sk, d); cmr.lookAt(0.2, 0.35, 0.5); cmr.updateProjectionMatrix();
   for (const v of units) {
     const u = v.u, f = v.side === 'p' ? -1 : 1;
     let x = v.home.x + f * v.off * (v.side === 'p' ? 1 : 1), z = v.home.z, walk = 0, phase = t * 8 + v.ph, crouch = 0, lean = 0, guard = v.guard ? 0.6 : 0;
     if (v.dash) { const k = sm(Math.min(1, (t - v.dash.t0) / v.dash.dur)); x = lerp(v.dash.from.x, v.dash.to.x, k); z = lerp(v.dash.from.z, v.dash.to.z, k); walk = k < 1 ? 1 : 0; phase = t * 16; }
     if (v.cover) { const k = Math.min(1, (t - v.cover.t0) / 0.3), back = t - v.cover.t0 > 1.6 ? Math.min(1, (t - v.cover.t0 - 1.6) / 0.3) : 0; const tx = v.cover.to.x + f * 0.7, tz = v.cover.to.z; x = lerp(lerp(v.home.x, tx, sm(k)), v.home.x, sm(back)); z = lerp(lerp(v.home.z, tz, sm(k)), v.home.z, sm(back)); guard = 1; if (back >= 1) v.cover = null; }
-    const fl = t - v.flinch, flinch = fl < 0.35 ? Math.sin(fl * 40) * (1 - fl / 0.35) : 0;
+    const fl = t - v.flinch, env = fl < 0.45 ? Math.sin(Math.min(1, fl / 0.08) * Math.PI / 2) * (1 - fl / 0.45) : 0, amp = (v.heavy ? 1 : 0.35) * env;
+    const flinch = v.hitPart === 'body' ? (fl < 0.35 ? Math.sin(fl * 40) * (1 - fl / 0.35) : 0) : 0;
+    const kick = { kickR: v.hitPart === 'armR' ? amp * 1.1 : 0, kickL: v.hitPart === 'armL' ? amp * 1.1 : 0, headKick: v.hitPart === 'body' ? amp * 0.9 : 0, legHit: v.hitPart === 'legs' ? amp * 0.8 : 0 };
     if (fl < 0.3) x -= f * 0.12 * (1 - fl / 0.3);
     const dg = t - (v.dodge || -9); if (dg < 0.4) { z += Math.sin(dg / 0.4 * Math.PI) * 0.35; }
     const sw = t - (v.swing || -9), swing = sw < 0.3 ? Math.sin(sw / 0.3 * Math.PI) : 0;
@@ -183,7 +194,7 @@ export function render(g, W, H, opt = {}) {
     v.m.holder.rotation.y = f * (Math.PI / 2) + (v.side === 'p' ? 0.28 : -0.28);
     v.m.group.rotation.x = v.m.air ? dying * 0.5 : -dying * dying * 1.0;
     const mz = t - (v.muzzle || -9) < 0.06;
-    poseMech(v.m, u, { t, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * 1.3 + v.ph), twist: 0.25, look: 0, lean, guard, crouch });
+    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * 1.3 + v.ph), twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
     v.m.fade(dying > 0.6 ? 1 - (dying - 0.6) / 0.4 * 0.85 : 1);
     v.m.holder.visible = !(dying >= 1 && v.side === 'e');
   }
@@ -191,7 +202,24 @@ export function render(g, W, H, opt = {}) {
   // flat effects
   const k = W / w;
   const P = (u, dy = 0.55) => { const v = V(u); if (!v) return { x: 0, y: 0 }; v.m.holder.updateWorldMatrix(true, false); v3.set(0, dy * (u.boss ? 1.25 : 1), 0).applyMatrix4(v.m.holder.matrixWorld).project(cmr); return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H }; };
+  const PP = (u, part) => {
+    const v = V(u); if (!v) return { x: 0, y: 0 }; const m = v.m;
+    const obj = part === 'armL' ? m.armL?.el : part === 'armR' ? m.armR?.el : part === 'legs' ? (m.legL?.knee || m.rotor || null) : m.torso;
+    if (!obj) return P(u, part === 'legs' ? 0.2 : 0.55);
+    obj.updateWorldMatrix(true, false); v3.set(0, part === 'body' ? 0.2 : 0, 0).applyMatrix4(obj.matrixWorld).project(cmr); return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H };
+  };
   g.clearRect(0, 0, W, H);
+  // wrecked parts keep smoking (muted grey), with a spark now and then
+  for (const v of units) {
+    if (v.side === 'e' && !up(v.u) && !v.dyingAt) continue;
+    for (const part of ['armR', 'armL', 'legs']) {
+      if (!(v.hpS[part] <= 0) || !v.m.holder.visible) continue;
+      const C = PP(v.u, part);
+      for (let i = 0; i < 4; i++) { const q = ((t * 0.6 + i / 4 + (part.length * 0.13)) % 1); g.globalAlpha = 0.7 * (1 - q); g.fillStyle = i % 2 ? '#34302c' : '#46423c'; g.beginPath(); g.arc(C.x + Math.sin(t * 2 + i) * 6 * k + q * 14 * k, C.y - q * 60 * k, (7 + q * 16) * k, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+      if (Math.sin(t * 7 + part.length) > 0.93) { g.fillStyle = '#d89a48'; g.beginPath(); g.arc(C.x + (Math.random() - 0.5) * 10 * k, C.y + (Math.random() - 0.5) * 8 * k, 2.2 * k, 0, 7); g.fill(); }
+    }
+  }
   fxList = fxList.filter((e) => t - e.t0 < e.dur + 0.4);
   for (const e of fxList) {
     const q = (t - e.t0) / e.dur;
@@ -202,8 +230,16 @@ export function render(g, W, H, opt = {}) {
       if (e.kind === 'tracer') { const x0 = lerp(A.x, Bp.x, Math.max(0, q - 0.18)), y0 = lerp(A.y, Bp.y, Math.max(0, q - 0.18)); g.strokeStyle = '#d8c890'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke(); }
       else if (e.kind === 'flame') { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#b86a30' : '#d89a48'; g.beginPath(); g.arc(lerp(A.x, x, i / 5), lerp(A.y, y, i / 5) + Math.sin(t * 30 + i) * 4, (4 + i * 2) * k, 0, 7); g.fill(); } }
       else { g.fillStyle = '#7a7468'; for (let i = 1; i < 6; i++) { const qq = Math.max(0, q - i * 0.04); g.globalAlpha = 0.5 - i * 0.08; g.beginPath(); g.arc(lerp(A.x, Bp.x, qq), lerp(A.y, Bp.y, qq) - (e.arc ? Math.sin(qq * Math.PI) * 90 : Math.sin(qq * Math.PI) * 25), (3 + i) * k, 0, 7); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#c8b070'; g.beginPath(); g.arc(x, y, 3 * k, 0, 7); g.fill(); }
+    } else if (e.kind === 'break' || e.kind === 'wreck') {
+      const C = e.kind === 'break' ? PP(e.u, e.part) : PP(e.u, 'body'), q2 = (t - e.t0) / e.dur; if (q2 > 1) continue;
+      const blasts = e.kind === 'wreck' ? [[0, 0, 0], [0.25, -18, 10], [0.5, 16, -14], [0.75, -6, -22]] : [[0, 0, 0], [0.18, 8, -6]];
+      for (const [dt0, ox, oy] of blasts) { const qq = (t - e.t0 - dt0 * e.dur * 0.6) / 0.45; if (qq < 0 || qq > 1) continue; const r = (e.kind === 'wreck' ? 40 : 30) * k * (0.35 + qq); g.globalAlpha = 1 - qq; g.fillStyle = '#b8683a'; g.beginPath(); g.arc(C.x + ox * k, C.y + oy * k, r, 0, 7); g.fill(); g.fillStyle = '#d8a050'; g.beginPath(); g.arc(C.x + ox * k, C.y + oy * k, r * 0.5, 0, 7); g.fill(); g.fillStyle = '#4e4a44'; g.beginPath(); g.arc(C.x + ox * k, C.y + oy * k - r * 0.7, r * 0.75, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+      const tt = t - e.t0;
+      for (const b of e.bits) { const x = C.x + b.vx * tt * k, y = C.y + (b.vy * tt + 420 * tt * tt) * k; g.save(); g.translate(x, y); g.rotate(b.r + tt * 8); g.fillStyle = '#3a3632'; g.globalAlpha = Math.max(0, 1 - q2); g.fillRect(-b.s * k / 2, -b.s * k / 3, b.s * k, b.s * k * 0.66); g.restore(); }
+      g.globalAlpha = 1;
     } else if (e.kind === 'boom') {
-      const C = P(e.u, 0.5), r = (e.big ? 26 : 12) * k * (0.4 + q), a = Math.max(0, 1 - q);
+      const C = e.part ? PP(e.u, e.part) : P(e.u, 0.5), r = (e.big ? 26 : 12) * k * (0.4 + q), a = Math.max(0, 1 - q);
       g.globalAlpha = a; g.fillStyle = '#c87a40'; g.beginPath(); g.arc(C.x + (e.u.side === 'p' ? 6 : -6), C.y, r, 0, 7); g.fill();
       g.fillStyle = '#e0b060'; g.beginPath(); g.arc(C.x, C.y, r * 0.55, 0, 7); g.fill();
       if (e.big) { g.fillStyle = '#5a544c'; g.beginPath(); g.arc(C.x, C.y - r * 0.6, r * 0.8, 0, 7); g.fill(); }
@@ -216,7 +252,7 @@ export function render(g, W, H, opt = {}) {
   for (let i = pops.length - 1; i >= 0; i--) { if (t - pops[i].t0 > 1.1) pops.splice(i, 1); }
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const p of pops) {
-    const C = P(p.u, 0.9), q = (t - p.t0) / 1.1, y = C.y - 20 * k - Math.min(1, q * 4) * 18 * k;
+    if (t < p.t0) continue; const C = P(p.u, 0.9), q = (t - p.t0) / 1.1, y = C.y - 20 * k - Math.min(1, q * 4) * 18 * k + (p.dy || 0) * k;
     g.globalAlpha = q > 0.75 ? (1 - q) / 0.25 : 1; g.font = `bold ${Math.round((p.big ? 26 : 20) * k)}px "Noto Sans TC", sans-serif`;
     g.lineWidth = 4 * k; g.strokeStyle = '#1a1814'; g.strokeText(p.text, C.x + p.dx * k, y); g.fillStyle = p.col; g.fillText(p.text, C.x + p.dx * k, y); g.globalAlpha = 1;
   }

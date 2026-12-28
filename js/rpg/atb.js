@@ -1,7 +1,7 @@
 // FF6 式的 ATB 戰鬥：純邏輯，不畫圖（atb3d.js 畫、main.js 接玩家的指令）。
 // 每台機體一條時間槽，滿了就能行動。我方行動時時間停住（等待模式）。
 // 數值沿用鋼魂戰線的零件：耐久是四個部位的總和，命中與傷害用 rules.js 的公式（駕駛能力、熟練度、裝甲、士氣都算）。
-import { makeUnit, weaponsOf, hitChance, hitDamage, canHit, weight, power, loadEva, addWill, willOf } from '../rules.js?v=23';
+import { makeUnit, weaponsOf, hitChance, hitDamage, canHit, weight, power, loadEva, addWill, willOf, pickPart, isAir } from '../rules.js?v=24';
 import { ITEM, PILOTS } from '../data.js?v=23';
 import { statPts, profGroup } from '../pilotstats.js?v=23';
 
@@ -30,6 +30,9 @@ export function fighter(kit, side, extra = {}) {
   const lvK = 1 + (u.lv - 1) * 0.05;
   u.mhp = Math.round(parts.reduce((s, p) => s + u.max[p], 0) * lvK * (extra.boss ? 1.45 : 1));
   u.hpN = extra.hpN != null ? Math.min(extra.hpN, u.mhp) : u.mhp;
+  // arms and legs have their own strength (scaled like the whole); the body follows the whole machine
+  for (const p of ['armL', 'armR', 'legs']) { u.max[p] = Math.round(u.max[p] * lvK * (extra.boss ? 1.45 : 1)); u.hp[p] = u.max[p]; }
+  syncBody(u);
   if (extra.ammo != null) u.ammo = extra.ammo;
   u.maxAmmo = u.sh ? ITEM[u.sh].ammo + (ITEM[u.acc]?.ammo || 0) : 0;
   const legs = ITEM[u.legs] || {}, over = ITEM[u.body]?.power && weight(kit) > power(kit) ? 6 : 0;
@@ -38,6 +41,12 @@ export function fighter(kit, side, extra = {}) {
   return u;
 }
 export const up = (u) => u.hpN > 0;
+// the body part shows how worn the machine is; it is wrecked only when the machine is down
+export function syncBody(u) { u.hp.body = u.hpN > 0 ? Math.max(1, Math.round(u.max.body * u.hpN / u.mhp)) : 0; }
+// repairs mend the arms and legs too (a wrecked part comes back)
+export function mend(u, frac) { for (const p of ['armL', 'armR', 'legs']) u.hp[p] = Math.min(u.max[p], u.hp[p] + Math.round(u.max[p] * frac)); syncBody(u); }
+export const PART_ZH = (u, p) => (p === 'body' ? '機身' : p === 'legs' ? (isAir(u) ? '旋翼' : u.cls && u.cls !== 'wanzer' ? '驅動' : '腿部') : (u.cls && u.cls !== 'wanzer' ? (p === 'armL' ? '左武裝' : '右武裝') : p === 'armL' ? '左臂' : '右臂'));
+export const brokenParts = (u) => ['armR', 'armL', 'legs'].filter((p) => u.hp[p] <= 0);
 
 // 一次攻擊：每一發各自擲命中，傷害照 rules.js 算；回傳每一發的結果，給畫面演出
 function shotsAt(a, w, d, mul = 1, opt = {}) {
@@ -54,7 +63,13 @@ function shotsAt(a, w, d, mul = 1, opt = {}) {
     if (d.guard) dmg *= 0.5;
     dmg = Math.max(1, Math.round(dmg));
     d.hpN = Math.max(0, d.hpN - dmg);
-    const h = { d, dmg, crit };
+    // the shot lands on a part: an arm or the legs can be wrecked on their own
+    const part = pickPart(d), h = { d, dmg, crit, part };
+    if (part !== 'body') {
+      const before = d.hp[part]; d.hp[part] = Math.max(0, before - dmg);
+      if (before > 0 && d.hp[part] === 0) { h.broke = true; if (part === 'legs' && isAir(d)) { d.hpN = 0; h.crash = true; } }
+    }
+    syncBody(d); h.hp = { ...d.hp };
     if (w.w.burn && rnd() < w.w.burn) { d.st.burn = 2; h.burn = true; }
     if (w.w.stun && rnd() < w.w.stun) { d.st.stun = 1; h.stun = true; }
     out.push(h);
@@ -76,7 +91,7 @@ export function tick(B, dt) {
   B.t += dt;
   for (const u of B.all) {
     if (!up(u) || u.atb >= 100) continue;
-    u.atb = Math.min(100, u.atb + u.spd * 1.8 * dt * (u.st.stun ? 0.3 : 1) * (u.buf.haste ? 1.5 : 1));
+    u.atb = Math.min(100, u.atb + u.spd * 1.8 * (u.hp.legs <= 0 ? 0.6 : 1) * dt * (u.st.stun ? 0.3 : 1) * (u.buf.haste ? 1.5 : 1));
   }
   return B.all.find((u) => up(u) && u.atb >= 100) || null;
 }
@@ -84,7 +99,7 @@ export function tick(B, dt) {
 export function beginTurn(B, u) {
   u.guard = false; delete u.buf.rock; delete u.buf.aim; u.supported = false; u.covered = false;
   const ev = [];
-  if (u.st.burn) { const d = Math.max(4, Math.round(u.mhp * 0.05)); u.hpN = Math.max(0, u.hpN - d); u.st.burn--; if (!u.st.burn) delete u.st.burn; ev.push({ kind: 'burn', u, dmg: d }); }
+  if (u.st.burn) { const d = Math.max(4, Math.round(u.mhp * 0.05)); u.hpN = Math.max(0, u.hpN - d); syncBody(u); u.st.burn--; if (!u.st.burn) delete u.st.burn; ev.push({ kind: 'burn', u, dmg: d }); }
   if (u.st.stun) { u.st.stun--; if (!u.st.stun) delete u.st.stun; }
   return ev;
 }
@@ -155,11 +170,11 @@ export function defend(B, a) { a.guard = true; addWill(a, 5); endTurn(a); a.atb 
 export function useItem(B, a, id, target, inv) {
   const it = ITEMS[id]; if (!it || !(inv[id] > 0)) return [{ kind: 'wait', a }];
   inv[id]--; const steps = [{ kind: 'item', a, id, target }];
-  if (id === 'kit') target.hpN = Math.min(target.mhp, target.hpN + Math.round(target.mhp * 0.4));
-  if (id === 'kit2') target.hpN = target.mhp;
+  if (id === 'kit') { target.hpN = Math.min(target.mhp, target.hpN + Math.round(target.mhp * 0.4)); mend(target, 0.4); }
+  if (id === 'kit2') { target.hpN = target.mhp; mend(target, 1); }
   if (id === 'ammo') target.ammo = target.maxAmmo;
-  if (id === 'revive' && !up(target)) { target.hpN = Math.round(target.mhp * 0.3); target.atb = 0; target.st = {}; }
-  if (id === 'team') for (const o of friendsOf(B, a)) o.hpN = Math.min(o.mhp, o.hpN + Math.round(o.mhp * 0.3));
+  if (id === 'revive' && !up(target)) { target.hpN = Math.round(target.mhp * 0.3); mend(target, 0.3); target.atb = 0; target.st = {}; }
+  if (id === 'team') for (const o of friendsOf(B, a)) { o.hpN = Math.min(o.mhp, o.hpN + Math.round(o.mhp * 0.3)); mend(o, 0.3); }
   endTurn(a); return steps;
 }
 export function flee(B, a) {
@@ -178,7 +193,7 @@ export const SP = {
   sera: { zh: '晨星', need: 120, desc: '用最強的武器攻擊一個敵人：必定命中，每一發都是爆擊。', target: 'foe', run: (B, u, d) => { u.buf.sure = u.buf.crit = true; return null; } },
   barto: { zh: '磐石', need: 115, desc: '全體受到的傷害減半，直到各自的下一回合。', run: (B, u) => { for (const o of friendsOf(B, u)) o.buf.rock = true; return []; } },
   holt: { zh: '老兵的背影', need: 110, desc: '全體士氣 +15。', run: (B, u) => { for (const o of friendsOf(B, u)) addWill(o, 15); return []; } },
-  dora: { zh: '扳手', need: 110, desc: '全體回復 30% 耐久，大破的同伴以 20% 重新啟動。', run: (B, u) => { for (const o of B.party) { if (up(o)) o.hpN = Math.min(o.mhp, o.hpN + Math.round(o.mhp * 0.3)); else { o.hpN = Math.round(o.mhp * 0.2); o.atb = 0; } } return []; } },
+  dora: { zh: '扳手', need: 110, desc: '全體回復 30% 耐久，大破的同伴以 20% 重新啟動。', run: (B, u) => { for (const o of B.party) mend(o, 0.3); for (const o of B.party) { if (up(o)) o.hpN = Math.min(o.mhp, o.hpN + Math.round(o.mhp * 0.3)); else { o.hpN = Math.round(o.mhp * 0.2); o.atb = 0; } } return []; } },
   theo: { zh: '靜默', need: 115, desc: '狙擊一個敵人：必定命中，傷害 ×1.8。', target: 'foe', run: (B, u) => { u.buf.sure = true; u.buf.power = 1.8; return null; } },
   alex: { zh: '黑犬', need: 125, desc: '連續攻擊三次，每次挑一個敵人。', run: (B, u) => { const steps = []; for (let i = 0; i < 3 && foesOf(B, u).length; i++) { const d = pick(foesOf(B, u)), w = best(u, d); if (w) steps.push({ kind: 'attack', a: u, w, hits: shotsAt(u, w, d) }); } for (const s of steps) { expFor(u, s.hits); s.killed = moraleAfter(B, u, s.hits); } return steps; } },
   rein: { zh: '霜狼', need: 125, desc: '用最強的武器攻擊一個敵人，發數加倍。', target: 'foe', run: (B, u) => { u.buf.twice = true; return null; } },
@@ -195,6 +210,7 @@ export function useSP(B, u, target) {
     delete u.buf.sure; delete u.buf.crit; delete u.buf.twice; delete u.buf.power;
     expFor(u, hits); steps = [{ kind: 'attack', a: u, w, hits, killed: moraleAfter(B, u, hits) }];
   }
+  for (const o of B.all) syncBody(o);
   endTurn(u);
   return [{ kind: 'sp', a: u, sp: s }, ...steps];
 }
@@ -240,5 +256,5 @@ export function rewards(B) {
 }
 // 關鍵戰之前的緊急整備（像 FF6 的救援點）：補回一半損傷，倒下的以 30% 重啟，肩部彈藥補滿
 export function restBeforeKey(party) {
-  for (const u of party) { u.hpN = up(u) ? Math.round(u.hpN + (u.mhp - u.hpN) * 0.5) : Math.round(u.mhp * 0.3); u.ammo = u.maxAmmo; }
+  for (const u of party) { u.hpN = up(u) ? Math.round(u.hpN + (u.mhp - u.hpN) * 0.5) : Math.round(u.mhp * 0.3); mend(u, 0.5); u.ammo = u.maxAmmo; }
 }

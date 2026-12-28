@@ -181,7 +181,7 @@ export function counterOf(def, att, kind, w) {
   return weaponsOf(def).filter((o) => o.w.cat === kind && inRange(o.w, d) && canHit(def, o, att) && !o.w.indirect).sort((a, b) => b.w.dmg * b.w.shots - a.w.dmg * a.w.shots)[0] || null;
 }
 const PART_ODDS = [['body', 0.4], ['armL', 0.19], ['armR', 0.19], ['legs', 0.22]];
-function pickPart(u) {
+export function pickPart(u) {
   if (isStatic(u)) return 'body';
   const ok = PART_ODDS.filter(([p]) => u.hp[p] > 0 || p === 'body'), sum = ok.reduce((s, [, k]) => s + k, 0);
   let r = rnd() * sum; for (const [p, k] of ok) { r -= k; if (r <= 0) return p; } return 'body';

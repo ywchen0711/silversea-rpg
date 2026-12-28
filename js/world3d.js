@@ -7,7 +7,7 @@
 //   pick(x, y)     the square under a point on the screen
 import * as THREE from './lib/three.module.min.js';
 import { P, hash, pickPal, shade, pine, crates, wreck } from './render.js?v=23';
-import { alive } from './rules.js?v=23';
+import { alive } from './rules.js?v=24';
 import { buildMech, poseMech, GFX, hiRenderer, refineCanvas } from './mech3d.js?v=23';
 import { mapPose } from './render.js?v=23';
 

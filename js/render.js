@@ -5,7 +5,7 @@
 //   drawMap(...)          the battlefield, back to front, with the units standing among the buildings
 //   drawBattle(...)       the side-on battle scene
 import { TERRAIN, ITEM } from './data.js?v=23';
-import { alive } from './rules.js?v=23';
+import { alive } from './rules.js?v=24';
 import { wanzerSprite } from './mech.js?v=23';
 
 export const TW = 32, TH = 16, HZ = 8;
