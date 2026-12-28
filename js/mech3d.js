@@ -6,7 +6,7 @@
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
 import { ITEM } from './data.js?v=23';
-import { TOON } from './world3d.js?v=24';
+import { TOON } from './world3d.js?v=25';
 import { hash } from './render.js?v=23';
 import { buildVehicle, poseVehicle } from './vehicle3d.js?v=23';
 import { sigOf, sigPaint, sigHead } from './sig3d.js?v=23';

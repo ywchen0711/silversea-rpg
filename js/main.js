@@ -4,7 +4,7 @@ import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?
 import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=23';
 import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
 import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
-import { STORY } from './story/index.js?v=24';
+import { STORY } from './story/index.js?v=25';
 import { PEOPLE } from './lore.js?v=23';
 import { plan } from './ai.js?v=23';
 import { drawBattleFx, flyOf } from './render.js?v=23';
@@ -12,11 +12,12 @@ import * as B3 from './battle3d.js?v=23';
 import * as Doll from './doll.js?v=23';
 import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=23';
 import { SIG } from './sig3d.js?v=23';
-import * as W3 from './world3d.js?v=24';
+import * as W3 from './world3d.js?v=25';
 import * as Talk from './talk.js?v=3';
 import { BONDS, bondOpen } from './bonds.js?v=2';
 import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
 import * as ATB from './rpg/atb.js?v=2';
+import { CAMP } from './rpg/camptalk.js?v=1';
 import * as A3 from './rpg/atb3d.js?v=2';
 import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=2';
 import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
@@ -69,7 +70,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 function drawFrame() {
-  if (mode === 'field' && FB) { const now = performance.now(); FB.labels = FB.labels.filter((l) => now < l.until); if (curPx !== PX) { W3.resize(VW, VH, PX); curPx = PX; } W3.render(fieldHL(), { labels: FB.labels, noBars: true }); g.clearRect(0, 0, VW, VH); cv.style.pointerEvents = 'none'; return; }
+  if (mode === 'field' && FB) { const now = performance.now(); FB.labels = FB.labels.filter((l) => now < l.until); if (curPx !== PX) { W3.resize(VW, VH, PX); curPx = PX; } W3.render(fieldHL(), { labels: FB.labels, noBars: true }); g.clearRect(0, 0, VW, VH); drawMarks(); cv.style.pointerEvents = 'none'; return; }
   if (mode === 'atb' && AB) { if (curPx !== 1) { W3.resize(VW, VH, 1); curPx = 1; } A3.render(g, VW, VH, { cursor: AB.cursor, acting: AB.acting }); cv.style.pointerEvents = 'auto'; return; }
   if ((mode === 'battle' || mode === 'scene') && B) {
     const now = performance.now(); B.labels = B.labels.filter((l) => now < l.until);
@@ -181,7 +182,7 @@ async function briefing() {
   hideAll(); mode = 'brief'; playMusic('brief');
   $('#screen').innerHTML = `<div class="brief"><small>${esc(L(CHAPTERS[M.ch]))}・${T().mission} ${S.mi + 1}</small><h1>${esc(L(M))}</h1></div>`; $('#screen').hidden = false;
   await story(lines(storyOf(M).brief));
-  base();
+  camp();
 }
 
 
@@ -301,7 +302,7 @@ function base() {
   $('#screen').innerHTML = `<div class="base"><header><h2>${t.base}</h2><span class="money">💰 ${S.money.toLocaleString()}</span></header>
     <div class="next">${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${S.mi + 1}${colon()}<b>${esc(L(M))}</b> — ${esc(M.drawn && M.win === 'boss' ? t.winBoss(L(PILOTS[M.foes.find((f) => f.boss).pilot])) : M.obj === 'boss' ? t.winBoss(L(PILOTS[M.boss.pilot])) : objText(P.win))}${M.weather || WX_OF[M.id] ? `・${t.wx[M.weather || WX_OF[M.id]]}` : ''}</div>
     ${baseTab !== 'story' ? guideBox(M) : ''}
-    <div class="tabs"><button class="${baseTab === 'story' ? 'on' : ''}" data-tab="story">📜 劇情・人物</button><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button><button class="${baseTab === 'squad' ? 'on' : ''}" data-tab="squad">💬 隊員${BONDS.some((b) => bondOpen(S, b)) ? ' <i class="dot"></i>' : ''}</button><button data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button></div>
+    <div class="tabs"><button class="ghost" data-act="tocamp">◀ 回營地</button><button class="${baseTab === 'story' ? 'on' : ''}" data-tab="story">📜 劇情・人物</button><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button><button class="${baseTab === 'squad' ? 'on' : ''}" data-tab="squad">💬 隊員${BONDS.some((b) => bondOpen(S, b)) ? ' <i class="dot"></i>' : ''}</button><button data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button></div>
     ${body}<div class="go"><button class="big" data-act="sortie" ${over.length ? 'disabled' : ''}>▶ ${t.sortie}${over.length ? `<small>${over.map((x) => L(PILOTS[x.pilot])).join(', ')}${colon()}${t.overweight}</small>` : ''}</button>
     <button class="big ghost" data-act="patrol" ${over.length ? 'disabled' : ''}>🧭 ${t.patrol}<small>${t.patrolHint}</small></button></div></div>`;
   $('#screen').hidden = false;
@@ -711,7 +712,7 @@ function startField(M, isPatrol = false) {
   if (goalU) units.push(goalU);
   // the party for the whole trip: full strength at the start, what is lost stays lost until camp
   const party = idx.map((ri) => ATB.fighter(S.roster[ri], 'p', { ri }));
-  FB = { M, Fd, map: Fd.map, units, labels: [], said: {}, zone: Fd.goal ? [Fd.goal] : [], leader, goalU, party, steps: 0, sinceEnc: 0, patrol: isPatrol, sel: null, win: { type: 'all' }, reinf: [] };
+  FB = { M, Fd, events: isPatrol ? [] : placeEvents(Fd, M), map: Fd.map, units, labels: [], said: {}, zone: Fd.goal ? [Fd.goal] : [], leader, goalU, party, steps: 0, sinceEnc: 0, patrol: isPatrol, sel: null, win: { type: 'all' }, reinf: [] };
   B = FB; scene = null;
   hideAll(); mode = 'field'; resize(); W3.load(FB); W3.focus(leader.x, leader.y);
   playMusic(CAMPAIGN.indexOf(M) >= 20 ? 'battle2' : 'brief');
@@ -719,7 +720,7 @@ function startField(M, isPatrol = false) {
   if (!S.fieldHelp) { S.fieldHelp = true; save(); setTimeout(() => fieldHint(), 600); }
 }
 function fieldHud() {
-  if (!FB) return; const t = T(), alive = FB.party.filter(ATB.up).length;
+  if (!FB) return; if (FB.camp) return campHud(); const t = T(), alive = FB.party.filter(ATB.up).length;
   $('#hud').innerHTML = `<div class="hl"><b>${esc(L(FB.M))}</b><span>${FB.patrol ? '巡邏：自由探索，走到★回營地' : FB.Fd.boss ? `目標：擊敗${esc(L(PILOTS[FB.Fd.keyTeam[0].pilot]))}（★）` : '目標：抵達★標記'}</span>
     ${FB.patrol ? '' : `<small class="fhint">${esc(fieldHintShort())}</small>`}<small class="fparty">${FB.party.map((u) => `<span class="${ATB.up(u) ? '' : 'ko'}">${esc(u.name)} ${u.hpN}/${u.mhp}</span>`).join('')}</small></div>
     <div class="hr"><button data-act="fhint">❓ 提示</button><button data-act="fitems">🎒 道具</button><button data-act="auto" class="${prefs.auto ? 'on' : ''}">🤖 ${t.auto}${colon()}${prefs.auto ? t.on : t.off}</button><button data-act="codex">📖</button><button data-act="rotl">⟲</button><button data-act="rotr">⟳</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button><button data-act="fquit">回營地</button></div>`;
@@ -750,20 +751,27 @@ function fieldHL() {
 // walking: one square at a time, so an encounter can stop it
 async function fieldWalk(path) {
   if (!FB || FB.walking) { if (FB) FB.newPath = path; return; }
-  FB.walking = true; FB.path = path;
-  while (FB && FB.path && FB.path.length && mode === 'field') {
-    const s = FB.path.shift(), u = FB.leader;
-    if (FB.units.some((o) => o !== u && o.x === s.x && o.y === s.y)) { FB.path = null; break; }
-    await walk(u, [s], 140); W3.focus(u.x, u.y); const fh = $('#hud .fhint'); if (fh) fh.textContent = fieldHintShort();
-    FB.steps++; FB.sinceEnc++;
-    if (FB.newPath) { FB.path = FB.newPath; FB.newPath = null; }
-    if (!FB.path.length && heldDir != null) { const st = keyStep(heldDir); if (st) FB.path.push(st); }
-    if (await afterStep()) { FB.path = null; break; }
+  const F = FB; // this walk belongs to this map; if the map changes (battle lost, mission done, set off) it stops
+  F.walking = true; F.path = path;
+  while (FB === F && F.path && F.path.length && mode === 'field') {
+    const s = F.path.shift(), u = F.leader;
+    if (F.units.some((o) => o !== u && o.x === s.x && o.y === s.y)) { F.path = null; break; }
+    await walk(u, [s], 140); if (FB !== F) break;
+    W3.focus(u.x, u.y); const fh = $('#hud .fhint'); if (fh && !F.camp) fh.textContent = fieldHintShort();
+    F.steps++; F.sinceEnc++;
+    if (F.newPath) { F.path = F.newPath; F.newPath = null; }
+    if (!F.path.length && heldDir != null) { const st = keyStep(heldDir); if (st) F.path.push(st); }
+    if (await afterStep()) { F.path = null; break; }
   }
-  if (FB) { FB.walking = false; FB.path = null; }
+  F.walking = false; F.path = null;
+  // walked up to someone to talk to
+  if (FB === F && F.talkTo) { const o = F.talkTo; F.talkTo = null; if (Math.abs(o.x - F.leader.x) + Math.abs(o.y - F.leader.y) <= 1) { F.leader.dir = Math.atan2(o.x - F.leader.x, o.y - F.leader.y); await interact(o); } }
 }
 async function afterStep() {
   const u = FB.leader, near = (o) => Math.abs(o.x - u.x) + Math.abs(o.y - u.y) <= 1;
+  if (FB.camp) { const e = FB.exits.find((e) => e.x === u.x && e.y === u.y); if (e) { await campExit(e); return true; } return false; }
+  const ev = (FB.events || []).find((e) => !e.done && e.x === u.x && e.y === u.y);
+  if (ev) { await fieldEvent(ev); return true; }
   const c = FB.Fd.chests.find((c) => !c.open && near(c));
   if (c) { c.open = true; c.u.hp.body = 0; await openCrate(); return true; }
   if (FB.goalU && near(FB.goalU)) { await keyBattle(); return true; }
@@ -799,7 +807,7 @@ async function gameOver() {
   const again = await resultBox(`<h1 class="bad">${T().defeat}</h1><p>全員大破。</p>`, '重新出發', '回營地');
   if (again) startField(FB.M, FB.patrol); else toCamp();
 }
-function toCamp() { $('#atb').hidden = true; $('#hud').hidden = true; FB = null; AB = null; B = null; base(); }
+function toCamp() { $('#atb').hidden = true; $('#hud').hidden = true; FB = null; AB = null; B = null; camp(); }
 function writeBack() {
   for (const u of FB.party) { const r = S.roster[u.ri]; if (r) { r.lv = u.lv; r.exp = u.exp; r.prof = { ...u.prof }; } }
   save();
@@ -816,6 +824,108 @@ async function missionDone() {
   for (const id of M.leave || []) removePilot(id);
   if (S.mi >= CAMPAIGN.length) { $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.theEnd}</p><button class="big" data-act="title">OK</button></div>`; return; }
   briefing();
+}
+
+
+// ================================================================ 營地：可以走動的地圖（RPG 的城鎮）
+// 隊員的機甲站在營地各處，走過去就能聊天；商店、機庫、資料庫是地圖上的設施；從南邊的道路出發。
+const CAMP_MAP = [
+  'ffff..ff..ffffff',
+  'f..............f',
+  'f.bb.,,,,,,.bb.f',
+  'f.bb.,,,,,,.bb.f',
+  'f....,,,,,,....f',
+  'f..............f',
+  'f..,,,,,,,,,,...',
+  'f..,,,,,,,,,,...',
+  'f..............f',
+  'f......rr......f',
+  'f......rr......f',
+  'ff.....rr.....ff',
+];
+const CAMP_SPOTS = [[6, 7], [9, 6], [4, 6], [11, 7], [6, 3], [9, 3], [3, 8], [12, 8], [7, 5]];
+let campTalkI = {};
+function camp() {
+  FB = null; AB = null; B = null;
+  hideAll(); mode = 'field'; playMusic('base');
+  const map = CAMP_MAP.map((r) => r.split('')), M = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)], ch = M.ch;
+  const kai = S.roster.findIndex((r) => r.pilot === 'kai'), li = kai >= 0 ? kai : 0;
+  const leader = makeUnit(S.roster[li], 'p', 7, 10, { ri: li });
+  const units = [leader];
+  S.roster.forEach((r, i) => { if (i === li || i >= CAMP_SPOTS.length + 1) return; const [x, y] = CAMP_SPOTS[units.length - 1]; const u = makeUnit(r, 'p', x, y, { ri: i }); u.talk = { kind: 'mate', pilot: r.pilot }; units.push(u); });
+  const fac = (kit, x, y, kind, text) => { const u = makeUnit({ pilot: 'grunt', ...kit, paint: 'olive' }, 'e', x, y, { obj: true }); u.talk = { kind, text }; units.push(u); return u; };
+  fac(OBJ_LOADOUT.depot, 4, 4, 'shop', '🛒 商店'); fac(OBJ_LOADOUT.truck, 11, 4, 'hangar', '🔧 機庫'); fac(OBJ_LOADOUT.tower, 8, 1, 'codex', '📖 資料庫');
+  const exits = [{ x: 7, y: 11, kind: 'sortie' }, { x: 8, y: 11, kind: 'sortie' }, { x: 15, y: 6, kind: 'patrol' }, { x: 15, y: 7, kind: 'patrol' }];
+  FB = { camp: true, M, map, units, labels: [], said: {}, zone: exits.map((e) => [e.x, e.y]), exits, leader, party: [], steps: 0, sinceEnc: 0, Fd: { chests: [], goal: null }, events: [], sel: null, win: { type: 'all' }, reinf: [] };
+  B = FB; scene = null; void ch;
+  resize(); W3.load(FB); W3.focus(7, 8);
+  for (const u of units) if (u.talk?.kind === 'mate') u.dir = Math.atan2(leader.x - u.x, leader.y - u.y);
+  campHud();
+}
+function campHud() {
+  const M = FB.M, hint = missionHint(M);
+  $('#hud').innerHTML = `<div class="hl campl"><b>營地・💰 ${S.money.toLocaleString()}</b><span>下一個任務：${esc(L(M))}</span><small class="fhint">${esc(hint ? hint.slice(0, 42) + (hint.length > 42 ? '…' : '') : '')}</small><small>走到隊員旁邊聊天（💬＝有重要的話）・🛒商店 🔧機庫 📖資料庫・南邊道路▶出發・東邊🧭巡邏</small></div>
+    <div class="hr"><button data-act="cguide">📌 目前要做什麼</button><button data-act="cmenu">☰ 選單</button><button data-act="codex">📖</button><button data-act="rotl">⟲</button><button data-act="rotr">⟳</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button></div>`;
+  $('#hud').hidden = false;
+}
+// the floating marks: 💬 over people with something to say, the facilities, the exits, the ！ events on a mission map
+function fieldMarks() {
+  const out = [];
+  if (FB.camp) {
+    for (const u of FB.units) if (u.talk) out.push({ u, text: u.talk.kind === 'mate' ? (BONDS.some((b) => b.who === u.talk.pilot && bondOpen(S, b)) ? '💬' : '…') : u.talk.text });
+    out.push({ u: { x: 7, y: 11 }, text: '▶ 出發' }, { u: { x: 15, y: 6 }, text: '🧭 巡邏' });
+  }
+  for (const e of FB.events || []) if (!e.done) out.push({ u: e, text: '！', col: '#6a4a10' });
+  if (!FB.camp && FB.goalU) out.push({ u: FB.goalU, text: '★' });
+  return out;
+}
+// the marks, drawn flat on top: a rounded tag that bobs a little
+function drawMarks() {
+  const t = performance.now() / 1000;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const m of fieldMarks()) {
+    const p = W3.project(m.u.x, m.u.y, m.u === FB.leader ? 1.6 : 1.5); if (!p.on) continue;
+    const x = p.x * VW, y = p.y * VH - (m.text === '！' ? Math.abs(Math.sin(t * 3)) * 6 : 0);
+    const big = m.text === '！' || m.text === '💬';
+    g.font = `bold ${big ? 22 : 16}px "Noto Sans TC", sans-serif`;
+    const w = Math.max(28, g.measureText(m.text).width + 14), h = big ? 32 : 26;
+    g.fillStyle = m.text === '！' ? '#e0c060' : '#ece6d4'; g.strokeStyle = '#1a1814'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 7); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x - 5, y + h / 2 - 1); g.lineTo(x, y + h / 2 + 6); g.lineTo(x + 5, y + h / 2 - 1); g.fill();
+    g.fillStyle = '#1a1814'; g.fillText(m.text, x, y + 1);
+  }
+}
+async function interact(o) {
+  if (!o?.talk || FB.busy) return; FB.busy = true;
+  try {
+    const t = o.talk;
+    if (t.kind === 'mate') {
+      const bd = BONDS.find((b) => b.who === t.pilot && bondOpen(S, b));
+      if (bd) { await story(bd.lines); S.seen = S.seen || {}; S.seen[bd.id] = true; Talk.apply(S, bd.who + '+1'); save(); }
+      else {
+        const ch = FB.M.ch, pool = CAMP?.[t.pilot]?.[ch] || CAMP?.[t.pilot]?.[Object.keys(CAMP?.[t.pilot] || {}).filter((k) => +k <= ch).pop()] || [];
+        const i = campTalkI[t.pilot] = ((campTalkI[t.pilot] ?? -1) + 1) % Math.max(1, pool.length);
+        await story(pool[i] || [`${Talk.NAMES[t.pilot] || ''}|……嗯？沒事，只是在想事情。`]);
+      }
+      campHud();
+    } else if (t.kind === 'shop' || t.kind === 'hangar') { baseTab = t.kind; base(); }
+    else if (t.kind === 'codex') openCodex();
+  } finally { if (FB) FB.busy = false; }
+}
+async function campExit(e) {
+  if (e.kind === 'sortie') { if (await resultBox(`<h2>出發</h2><p>前往「${esc(L(FB.M))}」？</p><p class="tl">${esc(missionHint(FB.M))}</p>`, '▶ 出發', '再等等')) { const over = S.roster.filter((r) => weight(r) > power(r)); if (over.length) { banner(`${over.map((x) => L(PILOTS[x.pilot])).join('、')}：${T().overweight}`); return; } startField(CAMPAIGN[S.mi]); } }
+  else if (e.kind === 'patrol') { if (await resultBox('<h2>🧭 巡邏</h2><p>在附近走一趟：遇敵練等級、找補給箱。</p>', '出發', '不了')) startField(patrol(S.mi, S.patrols || 0), true); }
+}
+// mission maps: two ！ spots along the way to the ★, each a short scene
+function placeEvents(Fd, M) {
+  const evs = STORY.m[M.id]?.field || []; if (!evs.length || !Fd.goal) return [];
+  const path = pathTo(Fd.map, { x: Fd.start[0], y: Fd.start[1] }, { x: Fd.goal[0], y: Fd.goal[1] }, () => false) || [];
+  const seen = (S.fe || {})[M.id] || [];
+  return evs.map((ls, i) => { const at = path[Math.floor(path.length * (i === 0 ? 0.28 : 0.62))]; return at && !Fd.chests.some((c) => c.x === at.x && c.y === at.y) ? { x: at.x, y: at.y, lines: ls, i, done: !!seen[i] } : null; }).filter(Boolean);
+}
+async function fieldEvent(e) {
+  e.done = true; S.fe = S.fe || {}; (S.fe[FB.M.id] = S.fe[FB.M.id] || [])[e.i] = true; save();
+  await story(e.lines); fieldHud();
 }
 
 // ---------------------------------------------------------------- the ATB battle
@@ -959,7 +1069,9 @@ function fieldTap(p) {
   const blocked = (x, y) => FB.units.some((o) => o !== u && alive(o) && o.x === x && o.y === y && !(x === p.x && y === p.y));
   let path = pathTo(FB.map, u, p, blocked);
   // tapping a crate or the goal: walk up next to it
-  if (path && FB.units.some((o) => o !== u && alive(o) && o.x === p.x && o.y === p.y)) path = path.slice(0, -1);
+  const hit = FB.units.find((o) => o !== u && alive(o) && o.x === p.x && o.y === p.y);
+  if (hit && hit.talk && Math.abs(hit.x - u.x) + Math.abs(hit.y - u.y) <= 1) { u.dir = Math.atan2(hit.x - u.x, hit.y - u.y); interact(hit); return; }
+  if (path && hit) { path = path.slice(0, -1); if (hit.talk) FB.talkTo = hit; }
   if (path && path.length) { sfx('click'); fieldWalk(path); }
 }
 
@@ -995,7 +1107,7 @@ cv.addEventListener('click', (e) => { if (mode !== 'atb' || !AB?.pick) return; c
 document.addEventListener('keydown', (e) => {
   const k = KEYDIR[e.key]; if (k == null || mode !== 'field' || !FB) return; e.preventDefault(); heldDir = k;
   if (FB.walking || !$('#result').hidden || !$('#story').hidden) return;
-  const st = keyStep(k); if (st) fieldWalk([st]);
+  const st = keyStep(k); if (st) fieldWalk([st]); else if (FB.bump?.talk) { FB.leader.dir = Math.atan2(FB.bump.x - FB.leader.x, FB.bump.y - FB.leader.y); interact(FB.bump); }
 });
 document.addEventListener('keyup', (e) => { if (KEYDIR[e.key] === heldDir) heldDir = null; });
 window.addEventListener('blur', () => { heldDir = null; });
@@ -1006,14 +1118,15 @@ function keyStep(k) {
   const th = W3.camera3d.theta, up = [-Math.sin(th), -Math.cos(th)], rt = [Math.cos(th), -Math.sin(th)];
   const v = [up, rt, [-up[0], -up[1]], [-rt[0], -rt[1]]][k], st = Math.abs(v[0]) > Math.abs(v[1]) ? [Math.sign(v[0]), 0] : [0, Math.sign(v[1])];
   const x = FB.leader.x + st[0], y = FB.leader.y + st[1];
-  return passable(FB.map, x, y) && !FB.units.some((o) => o !== FB.leader && alive(o) && o.x === x && o.y === y && !o.obj) ? { x, y } : null;
+  FB.bump = FB.units.find((o) => o !== FB.leader && alive(o) && o.x === x && o.y === y) || null;
+  return passable(FB.map, x, y) && !FB.bump ? { x, y } : null;
 }
 document.addEventListener('keydown', (e) => { if (mode !== 'battle') return; if ((e.key === 'a' || e.key === 'A') && B) toggleAuto(); if (e.key === 'q' || e.key === 'Q') W3.snap(-Math.PI / 4); if (e.key === 'e' || e.key === 'E') W3.snap(Math.PI / 4); });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act;
   if (a === 'new') { if (!loadSave() || confirm(T().newGame)) newGame(); }
-  else if (a === 'continue') { S = Talk.ensure(loadSave()); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; base(); }
+  else if (a === 'continue') { S = Talk.ensure(loadSave()); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; camp(); }
   else if (a === 'title') title();
   else if (a === 'codex') openCodex();
   else if (a === 'music') { setMusic(!musicEnabled()); if (musicEnabled()) playMusic('title'); title(); }
@@ -1022,6 +1135,9 @@ document.addEventListener('click', async (e) => {
   else if (b.dataset.tab) { baseTab = b.dataset.tab; base(); }
   else if (b.dataset.person) { await resultBox(`<div class="pcards">${personCard(b.dataset.person)}</div>`, '關閉'); }
   else if (a === 'fhint' && FB) await fieldHint();
+  else if (a === 'tocamp') camp();
+  else if (a === 'cmenu') { baseTab = 'hangar'; base(); }
+  else if (a === 'cguide' && FB?.camp) await resultBox(guideBox(FB.M).replace(/準備好就按「[^」]*」/, '準備好就走到南邊的道路出發'), '知道了');
   else if (b.dataset.bond) { const bd = BONDS.find((x) => x.id === b.dataset.bond); if (bd) (async () => { hideAll(); await story(bd.lines); S.seen = S.seen || {}; S.seen[bd.id] = true; Talk.apply(S, bd.who + '+1'); save(); base(); })(); }
   else if (b.dataset.scat) { shopCat = b.dataset.scat; shopPage = 0; base(); }
   else if (b.dataset.spage) { shopPage = Math.max(0, shopPage + +b.dataset.spage); base(); }
@@ -1061,4 +1177,4 @@ new ResizeObserver(resize).observe($('#stage'));
 document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant';
 resize(); title(); requestAnimationFrame(frame);
 (async () => { try { cloud = await import('/save.js'); if (await cloud.pull(GAME, KEY) && mode === 'title') title(); } catch (e) { cloud = null; } })();
-window.IF = { get FB() { return FB; }, get AB() { return AB; }, startField, ATB, fieldWalk, passable, get prefs() { return prefs; }, story: (ls) => story(ls), W3, B3, weaponsOf, endBattle, get B() { return B; }, get S() { return S; }, set S(v) { S = v; }, sortie, tapTile, enemyTurn, attack, prefs, CAMPAIGN, prepare, patrol, over: () => over(), base };
+window.IF = { get FB() { return FB; }, get AB() { return AB; }, startField, ATB, fieldWalk, passable, interact, camp, get prefs() { return prefs; }, story: (ls) => story(ls), W3, B3, weaponsOf, endBattle, get B() { return B; }, get S() { return S; }, set S(v) { S = v; }, sortie, tapTile, enemyTurn, attack, prefs, CAMPAIGN, prepare, patrol, over: () => over(), base };

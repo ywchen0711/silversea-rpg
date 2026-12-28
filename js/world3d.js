@@ -194,12 +194,18 @@ export function render(hl, opt = {}) {
   for (let k = n; k < hlPool.length; k++) hlPool[k].visible = false;
   if (opt.cursor) { cursorMesh.visible = true; cursorMesh.position.set(opt.cursor.x, tileH(opt.cursor.x, opt.cursor.y) + 0.02, opt.cursor.y); cursorMesh.material.color.set(Math.floor(t * 4) % 2 ? '#ffffff' : '#ffe14a'); } else cursorMesh.visible = false;
   // labels: "Fire", damage, misses
-  for (const s of labelSprites) { root.remove(s); s.material.map.dispose(); s.material.dispose(); }
+  for (const s of labelSprites) { root.remove(s); s.material.dispose(); }
   labelSprites = [];
   for (const l of opt.labels || []) { const s = bubbleSprite(l.text, l.col); s.position.set(l.u.vx ?? l.u.x, (l.u.vh ?? tileH(l.u.x, l.u.y)) + 1.45, l.u.vy ?? l.u.y); root.add(s); labelSprites.push(s); }
   renderer.render(scene, camera);
 }
+const bubbleCache = new Map();
 function bubbleSprite(text, col = '#141410') {
+  const k = text + '|' + col; let hit = bubbleCache.get(k);
+  if (!hit) { const sp = bubbleSprite0(text, col); hit = { map: sp.material.map, scale: sp.scale.clone() }; bubbleCache.set(k, hit); }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: hit.map, depthTest: false })); s.scale.copy(hit.scale); s.renderOrder = 10; return s;
+}
+function bubbleSprite0(text, col = '#141410') {
   const c = document.createElement('canvas'), g = c.getContext('2d'); g.font = '8px "Press Start 2P", monospace';
   const w = Math.ceil(g.measureText(text).width) + 10; c.width = w; c.height = 14;
   g.fillStyle = '#141410'; g.fillRect(0, 0, w, 14); g.fillStyle = '#e8e4d8'; g.fillRect(1, 1, w - 2, 12); g.fillStyle = '#9a968a'; g.fillRect(1, 12, w - 2, 1);
@@ -222,3 +228,6 @@ export function pick(cx, cy) {
   return { x: o.userData.x, y: o.userData.y };
 }
 export function unitHeight(u) { return tileH(u.x, u.y); }
+// where a point on the map is on the screen (0..1 of the canvas), for marks drawn on the 2D layer
+const _pv = new THREE.Vector3();
+export function project(x, y, up = 1.4) { _pv.set(x, (B ? tileH(x, y) : 0) + up, y).project(camera); return { x: (_pv.x + 1) / 2, y: (1 - _pv.y) / 2, on: _pv.z < 1 }; }

@@ -16,8 +16,17 @@ const clickStory = async (max = 400) => { for (let i = 0; i < max; i++) { const 
 await page.goto('http://local.test/'); await page.evaluate(() => localStorage.clear()); await page.goto('http://local.test/'); await wait(2000);
 await page.evaluate(() => document.querySelector('[data-act="new"]').click()); await wait(500);
 let cards = 0;
-for (let i = 0; i < 30; i++) { await clickStory(); await wait(300); if (await page.evaluate(() => !document.querySelector('#result').hidden)) { if (await page.evaluate(() => !!document.querySelector('#result .pcard'))) { cards++; await shot('people' + cards); } await page.evaluate(() => document.querySelector('#result button').click()); await wait(300); continue; } if (await page.evaluate(() => !!document.querySelector('[data-act="sortie"]'))) break; }
-ok(await page.evaluate(() => !!document.querySelector('[data-act="sortie"]')), 'camp');
+for (let i = 0; i < 30; i++) { await clickStory(); await wait(300); if (await page.evaluate(() => !document.querySelector('#result').hidden)) { if (await page.evaluate(() => !!document.querySelector('#result .pcard'))) { cards++; await shot('people' + cards); } await page.evaluate(() => document.querySelector('#result button').click()); await wait(300); continue; } if (await page.evaluate(() => !!IF.FB?.camp)) break; }
+ok(await page.evaluate(() => !!IF.FB?.camp && IF.FB.units.some((u) => u.talk?.kind === 'mate')), 'walkable camp with the squad');
+await wait(1200); await shot('camphub');
+// walk up to a teammate (tap it) and talk
+const mate = await page.evaluate(() => { const m = IF.FB.units.find((u) => u.talk?.kind === 'mate'); return { x: m.x, y: m.y }; });
+await page.evaluate((m) => { const L = IF.FB.leader; const path = []; IF.FB.talkTo = IF.FB.units.find((u) => u.x === m.x && u.y === m.y); }, mate);
+await page.evaluate(() => { IF.interact(IF.FB.talkTo); }); await wait(500);
+ok(await page.evaluate(() => !document.querySelector('#story').hidden), 'talking with a teammate');
+await shot('camptalk');
+await clickStory(); await wait(300);
+await page.evaluate(() => document.querySelector('[data-act="cmenu"]').click()); await wait(400);
 ok(cards > 0, 'people cards shown: ' + cards);
 ok(await page.evaluate(() => /目前要做什麼/.test(document.querySelector('.guide')?.innerText || '') && document.querySelector('.guide p').innerText.length > 30), 'camp guide with the mission hint');
 await shot('camp');
@@ -26,13 +35,20 @@ await page.evaluate(() => document.querySelector('[data-person="sera"]').click()
 ok(await page.evaluate(() => /瑟菲/.test(document.querySelector('#result').innerText) && /晨星/.test(document.querySelector('#result').innerText)), 'story tab: a person card with the skill');
 await shot('person');
 await page.evaluate(() => document.querySelector('#result button').click()); await wait(200);
-await page.evaluate(() => document.querySelector('[data-act="sortie"]').click()); await wait(2500);
+// back to the camp, walk onto the road south and set off
+await page.evaluate(() => document.querySelector('[data-act="tocamp"]').click()); await wait(800);
+await page.evaluate(() => { IF.FB.leader.x = 7; IF.FB.leader.y = 10; IF.fieldWalk([{ x: 7, y: 11 }]); }); await wait(900);
+ok(await page.evaluate(() => /出發/.test(document.querySelector('#result').innerText)), 'the road out asks to set off');
+await page.evaluate(() => document.querySelector('#result [data-r="1"]').click()); await wait(2500);
 ok(await page.evaluate(() => !!IF.FB && IF.FB.party.length >= 3), 'field with the party');
 await wait(800); ok(await page.evaluate(() => /目前要做什麼/.test(document.querySelector('#result').innerText)), 'first field: the help box');
 await shot('fieldhelp');
 await page.evaluate(() => document.querySelector('#result button').click()); await wait(300);
 ok(await page.evaluate(() => /★/.test(document.querySelector('#hud .fhint')?.innerText || '')), 'field hud: where the ★ is');
 await shot('field');
+ok(await page.evaluate(() => IF.FB.events.length === 2), 'two ！ events on the map');
+const ev = await page.evaluate(() => { const e = IF.FB.events[0], L = IF.FB.leader; for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (IF.passable(IF.FB.map, e.x + dx, e.y + dy) && !IF.FB.units.some((o) => o.x === e.x + dx && o.y === e.y + dy)) { L.x = e.x + dx; L.y = e.y + dy; IF.fieldWalk([{ x: e.x, y: e.y }]); return true; } return false; });
+await wait(900); ok(ev && await page.evaluate(() => !document.querySelector('#story').hidden), 'stepping on ！ plays a scene'); await shot('event'); await clickStory(); await wait(300);
 // walk a few steps north with the arrow keys
 const y0 = await page.evaluate(() => IF.FB.leader.y);
 for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowUp'); await wait(400); }
@@ -68,7 +84,7 @@ const placed = await page.evaluate(() => {
   return false; });
 ok(placed, 'walk to the goal'); await wait(1500); console.log(await page.evaluate(() => ({ w: IF.FB.walking, L: [IF.FB.leader.x, IF.FB.leader.y], g: IF.FB.Fd.goal, gu: IF.FB.goalU && [IF.FB.goalU.x, IF.FB.goalU.y], ab: !!IF.AB, story: !document.querySelector('#story').hidden })));
 let done = false;
-for (let i = 0; i < 1200 && !done; i++) { await clickStory(5); const r = await page.evaluate(() => !document.querySelector('#result').hidden && document.querySelector('#result').innerText); if (r && /任務完成/.test(r)) { await shot('keywin'); await page.evaluate(() => document.querySelector('#result button').click()); } done = await page.evaluate(() => JSON.parse(localStorage.getItem('silversea-rpg.save')).mi === 1 && !document.querySelector('#screen').hidden); await wait(300); }
+for (let i = 0; i < 1200 && !done; i++) { await clickStory(5); const r = await page.evaluate(() => !document.querySelector('#result').hidden && document.querySelector('#result').innerText); if (r && /任務完成/.test(r)) { await shot('keywin'); await page.evaluate(() => document.querySelector('#result button').click()); } done = await page.evaluate(() => JSON.parse(localStorage.getItem('silversea-rpg.save')).mi === 1 && !!IF.FB?.camp); if (!done && await page.evaluate(() => !document.querySelector('#result').hidden && !!document.querySelector('#result .pcard'))) await page.evaluate(() => document.querySelector('#result button').click()); await wait(300); }
 await shot('end'); console.log(await page.evaluate(() => ({ mode: IF.FB ? 'field' : '-', ab: !!IF.AB, res: document.querySelector('#result').hidden ? '' : document.querySelector('#result').innerText.slice(0, 60), scr: document.querySelector('#screen').hidden ? '' : document.querySelector('#screen').innerText.slice(0, 80), mi: JSON.parse(localStorage.getItem('silversea-rpg.save')).mi })));
 ok(done && await page.evaluate(() => JSON.parse(localStorage.getItem('silversea-rpg.save')).mi === 1), 'mission 1 done, on to mission 2');
 ok(errs.length === 0, 'no errors ' + errs.slice(0, 3).join(' | '));

@@ -1,7 +1,7 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
 import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=23';
-import * as W3 from '../world3d.js?v=24';
+import * as W3 from '../world3d.js?v=25';
 import { P, hash } from '../render.js?v=23';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;

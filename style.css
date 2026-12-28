@@ -165,3 +165,5 @@ body.fine #gl, body.fine #cv, body.fine canvas.doll { image-rendering: auto; }
 .fhint { color: #6a5a20; font-weight: 700; }
 @media (max-width: 700px) { .storytab { grid-template-columns: 1fr; } .pcard { grid-template-columns: 80px 1fr; } .pcard img { width: 80px; height: 100px; } }
 .pcard i.q { color: #4a4a3a; font-style: normal; border-left: 3px solid #8a8466; padding-left: 8px; display: inline-block; }
+.campl small { max-width: 520px; }
+.rb .guide { text-align: left; }
