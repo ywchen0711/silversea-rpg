@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=43';
-import { TOON } from './world3d.js?v=43';
-import { hash } from './render.js?v=43';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=43';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=43';
+import { ITEM } from './data.js?v=44';
+import { TOON } from './world3d.js?v=44';
+import { hash } from './render.js?v=44';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=44';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=44';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -540,7 +540,7 @@ export function poseMech(m, u, pose) {
   for (const [A, k, side] of [[m.armR, pose.kickR || 0, -1], [m.armL, pose.kickL || 0, 1]]) { A.up.rotation.x += k; A.sh.rotation.z = side * k * 0.35; }
   // the muzzle flash; the mono-eye sweeps from side to side
   const mz = m.parts.muzzlewR;
-  if (mz) { if (!mz.flash) { mz.flash = new THREE.Mesh(prism(0.1, 0.1, 0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffd060' })); mz.add(mz.flash); } mz.flash.visible = !!pose.muzzle; mz.flash.rotation.set(t * 9, t * 7, 0); mz.flash.scale.setScalar(0.7 + ((t * 37) % 1) * 0.6); }
+  if (mz) { if (!mz.flash) { mz.flash = new THREE.Mesh(prism(0.1, 0.1, 0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: '#c89048' })); mz.add(mz.flash); } mz.flash.visible = !!pose.muzzle; mz.flash.rotation.set(t * 9, t * 7, 0); mz.flash.scale.setScalar(0.7 + ((t * 37) % 1) * 0.6); }
   if (m.sweep) m.eye.position.x = Math.sin(t * 1.6) * 0.045;
   m.mats.eye.color.set(Math.floor(t * 2) % 2 ? '#ff4a30' : '#ff7a50');
 }

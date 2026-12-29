@@ -3,8 +3,8 @@
 // (body/hull, two arms or mounts, legs or drive) and up to three weapons and an accessory.
 // What decides a fight: the damage type against the armour, where it is hit from (front, side, back), the height,
 // the terrain, the weather, the pilot's level and skills, air against ground, and luck.
-import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=43';
-import { statPts, profGroup, profRank, startProf, PROF_ACC, PROF_DMG } from './pilotstats.js?v=43';
+import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=44';
+import { statPts, profGroup, profRank, startProf, PROF_ACC, PROF_DMG } from './pilotstats.js?v=44';
 
 export const PARTS = ['body', 'armL', 'armR', 'legs'];
 export const SLOTS = ['wL', 'wR', 'sh', 'acc'];

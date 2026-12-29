@@ -1,10 +1,13 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
-import { buildMech, poseMech, idleStyle, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=43';
-import * as W3 from '../world3d.js?v=43';
-import { P, hash } from '../render.js?v=43';
-import { PART_ZH } from './atb.js?v=43';
-import { buildStage, disposeStage } from './stage3d.js?v=43';
+import { buildMech, poseMech, idleStyle, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=44';
+import * as W3 from '../world3d.js?v=44';
+import { P, hash } from '../render.js?v=44';
+import { PART_ZH } from './atb.js?v=44';
+import { buildStage, disposeStage } from './stage3d.js?v=44';
+import * as FX from './atbfx.js?v=44';
+import { ITEM } from '../data.js?v=44';
+const ITEM_CAT = (id) => ITEM[id]?.cat;
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
 function pixTex(w, h, paint, fine) {
@@ -108,7 +111,7 @@ export function start(B, opt = {}) {
   };
   B.party.forEach((u, i) => place(u, PARTY_AT(i), 'p'));
   B.foes.forEach((u, j) => place(u, FOE_AT(j, B.foes.length), 'e'));
-  fxList = []; startT = now();
+  fxList = []; FX.clear(); startT = now();
 }
 const up = (u) => u.hpN > 0;
 const V = (u) => units.find((x) => x.u === u);
@@ -138,14 +141,14 @@ async function playAttack(st) {
     // run in, strike, come back
     const tv = V(targets[0]);
     a.dash = { from: a.home, to: { x: tv.home.x - dir * 0.85, z: tv.home.z }, t0: now(), dur: 0.32 }; await wait(0.34);
-    for (const [i, h] of st.hits.entries()) { a.swing = now(); await wait(0.12); impact(h, w); await wait(i < st.hits.length - 1 ? 0.16 : 0.3); }
+    for (const [i, h] of st.hits.entries()) { a.swing = now(); await wait(0.12); impact(h, w, dir); await wait(i < st.hits.length - 1 ? 0.16 : 0.3); }
     a.dash = { from: a.dash.to, to: a.home, t0: now(), dur: 0.3 }; await wait(0.32); a.dash = null;
   } else {
     a.off = 0.35; a.aim = 1; await wait(0.25);
-    const gap = w.cat === 'long' ? 0.18 : st.hits.length > 6 ? 0.06 : 0.1, fly = flyT(w);
+    const type = FX.typeOf(w), fly = FX.flyOf(type), gap = type === 'missile' || type === 'rocket' ? 0.16 : type === 'artillery' || type === 'grenade' ? 0.22 : type === 'rail' ? 0.3 : st.hits.length > 6 ? 0.06 : 0.1;
     for (const [i, h] of st.hits.entries()) {
-      setTimeout(() => { a.muzzle = now(); fxList.push({ kind: w.cat === 'long' || w.fx === 'rocket' || w.fx === 'missile' || w.fx === 'grenade' || w.fx === 'artillery' ? 'missile' : w.fx === 'flame' ? 'flame' : 'tracer', from: st.a, to: h.d, t0: now(), dur: fly, miss: h.miss, arc: w.indirect || w.fx === 'artillery' || w.fx === 'grenade' }); }, i * gap * 1000 / SPEED);
-      setTimeout(() => impact(h, w), (i * gap + fly) * 1000 / SPEED);
+      setTimeout(() => { a.muzzle = now(); fxList.push({ kind: 'shot', type, from: st.a, slot: st.w.slot, to: h.d, part: h.part, t0: now(), dur: fly, miss: h.miss, dir }); }, i * gap * 1000 / SPEED);
+      setTimeout(() => impact(h, w, dir), (i * gap + fly) * 1000 / SPEED);
     }
     await wait((st.hits.length - 1) * gap + fly + 0.45);
     a.aim = 0; a.off = 0;
@@ -153,12 +156,14 @@ async function playAttack(st) {
   for (const d of targets) if (!up(d)) { const v = V(d); if (v && !v.dyingAt) { v.dyingAt = now(); fxList.push({ kind: 'wreck', u: d, t0: now(), dur: 1.2, bits: Array.from({ length: 14 }, () => ({ vx: (Math.random() - 0.5) * 320, vy: -150 - Math.random() * 240, r: Math.random() * 6, s: 3 + Math.random() * 6 })) }); shakeT = now(); } }
   if (targets.some((d) => !up(d))) await wait(0.6);
 }
-function impact(h, w) {
+function impact(h, w, dir = 1) {
   const v = V(h.d); if (!v) return;
-  if (h.miss) { pop(h.d, 'Miss', '#c8c8b8'); v.dodge = now(); return; }
+  const type = w.cat === 'melee' ? 'melee' : FX.typeOf(w);
+  if (h.miss) { pop(h.d, 'Miss', '#c8c8b8'); v.dodge = now(); if (type !== 'melee') fxList.push({ kind: 'hit', type: 'miss', u: h.d, t0: now(), dur: 0.1, dir }); return; }
   v.flinch = now(); v.hitPart = h.part || 'body'; v.heavy = w.cat !== 'short' || h.crit; h.d.hpShow = Math.max(h.d.hpN, h.d.hpShow - h.dmg);
   if (h.hp) v.hpS = { ...h.hp };
-  fxList.push({ kind: 'boom', u: h.d, part: v.hitPart, t0: now(), dur: w.cat === 'short' && w.fx !== 'shell' ? 0.25 : 0.5, big: w.cat !== 'short' || h.crit });
+  fxList.push({ kind: 'hit', type, u: h.d, part: v.hitPart, t0: now(), dur: 0.1, big: !!h.crit, dir });
+  if (FX.blasts(type) && (h.crit || type === 'artillery' || type === 'missile')) shakeT = Math.max(shakeT, now() - 0.15);
   pop(h.d, String(h.dmg), h.crit ? '#e8c060' : '#e8e0c8', h.crit);
   // a part torn off: a bigger blast, pieces flying, and it keeps smoking
   if (h.broke) {
@@ -204,7 +209,7 @@ export function render(g, W, H, opt = {}) {
     v.m.holder.rotation.y = f * (Math.PI / 2) + (v.side === 'p' ? 0.28 : -0.28);
     v.m.group.rotation.x = v.m.air ? dying * 0.5 : -dying * dying * 1.0;
     const mz = t - (v.muzzle || -9) < 0.06;
-    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, idle: v.idle, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * v.idle.rate * 1.3 + v.ph) * 0.45, twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
+    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, idle: v.idle, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing: swing > 0.001 ? -2.4 + 1.9 * swing : null, swingL: ITEM_CAT(u.wR) !== 'melee' && ITEM_CAT(u.wL) === 'melee', stance: dying ? 0 : 1, sway: Math.sin(t * v.idle.rate * 1.3 + v.ph) * 0.45, twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
     v.m.fade(dying > 0.6 ? 1 - (dying - 0.6) / 0.4 * 0.85 : 1);
     v.m.holder.visible = !(dying >= 1 && v.side === 'e');
   }
@@ -212,6 +217,7 @@ export function render(g, W, H, opt = {}) {
   // flat effects
   const k = W / w;
   const P = (u, dy = 0.55) => { const v = V(u); if (!v) return { x: 0, y: 0 }; v.m.holder.updateWorldMatrix(true, false); v3.set(0, dy * (u.boss ? 1.25 : 1), 0).applyMatrix4(v.m.holder.matrixWorld).project(cmr); return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H }; };
+  const MZ = (u, slot) => { const v = V(u); if (!v) return { x: 0, y: 0 }; const m = v.m, obj = slot === 'sh' ? m.parts.launcher || m.parts.muzzlewR : m.parts['muzzle' + slot] || m.parts.muzzlewR; if (!obj) return P(u, 0.62); obj.updateWorldMatrix(true, false); v3.set(0, 0, 0).applyMatrix4(obj.matrixWorld).project(cmr); return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H }; };
   const PP = (u, part) => {
     const v = V(u); if (!v) return { x: 0, y: 0 }; const m = v.m;
     const obj = part === 'armL' ? m.armL?.el : part === 'armR' ? m.armR?.el : part === 'legs' ? (m.legL?.knee || m.rotor || null) : m.torso;
@@ -233,13 +239,15 @@ export function render(g, W, H, opt = {}) {
   fxList = fxList.filter((e) => t - e.t0 < e.dur + 0.4);
   for (const e of fxList) {
     const q = (t - e.t0) / e.dur;
-    if (e.kind === 'tracer' || e.kind === 'missile' || e.kind === 'flame') {
-      if (q > 1) continue;
-      const A = P(e.from, 0.62), Bp = P(e.to, 0.5); if (e.miss) { Bp.y -= 40; Bp.x += (A.x < Bp.x ? 60 : -60); }
-      const x = lerp(A.x, Bp.x, q), y = lerp(A.y, Bp.y, q) - (e.arc ? Math.sin(q * Math.PI) * 90 : e.kind === 'missile' ? Math.sin(q * Math.PI) * 25 : 0);
-      if (e.kind === 'tracer') { const x0 = lerp(A.x, Bp.x, Math.max(0, q - 0.18)), y0 = lerp(A.y, Bp.y, Math.max(0, q - 0.18)); g.strokeStyle = '#d8c890'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke(); }
-      else if (e.kind === 'flame') { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#b86a30' : '#d89a48'; g.beginPath(); g.arc(lerp(A.x, x, i / 5), lerp(A.y, y, i / 5) + Math.sin(t * 30 + i) * 4, (4 + i * 2) * k, 0, 7); g.fill(); } }
-      else { g.fillStyle = '#7a7468'; for (let i = 1; i < 6; i++) { const qq = Math.max(0, q - i * 0.04); g.globalAlpha = 0.5 - i * 0.08; g.beginPath(); g.arc(lerp(A.x, Bp.x, qq), lerp(A.y, Bp.y, qq) - (e.arc ? Math.sin(qq * Math.PI) * 90 : Math.sin(qq * Math.PI) * 25), (3 + i) * k, 0, 7); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#c8b070'; g.beginPath(); g.arc(x, y, 3 * k, 0, 7); g.fill(); }
+    if (e.kind === 'shot') {
+      // a shot in flight: from the gun (or the shoulder launcher) to the part it hits, or past the target and into the ground
+      const A = MZ(e.from, e.slot); let Bp = PP(e.to, e.part || 'body');
+      if (e.miss) { const fl = P(e.to, 0); Bp = { x: Bp.x + e.dir * 80 * k, y: fl.y + 12 * k }; }
+      FX.drawShot(g, e, A, Bp, t, k);
+    } else if (e.kind === 'hit') {
+      if (e.done || t < e.t0) continue; e.done = true;
+      const fl = P(e.u, 0), at = e.type === 'miss' ? { x: PP(e.u, 'body').x + e.dir * 80 * k, y: fl.y + 12 * k } : PP(e.u, e.part || 'body');
+      FX.hit(e.type, at, e.type === 'miss' ? fl.y + 14 * k : fl.y + 6 * k, e.dir, k, t, e.big);
     } else if (e.kind === 'break' || e.kind === 'wreck') {
       const C = e.kind === 'break' ? PP(e.u, e.part) : PP(e.u, 'body'), q2 = (t - e.t0) / e.dur; if (q2 > 1) continue;
       const blasts = e.kind === 'wreck' ? [[0, 0, 0], [0.25, -18, 10], [0.5, 16, -14], [0.75, -6, -22]] : [[0, 0, 0], [0.18, 8, -6]];
@@ -248,16 +256,11 @@ export function render(g, W, H, opt = {}) {
       const tt = t - e.t0;
       for (const b of e.bits) { const x = C.x + b.vx * tt * k, y = C.y + (b.vy * tt + 420 * tt * tt) * k; g.save(); g.translate(x, y); g.rotate(b.r + tt * 8); g.fillStyle = '#3a3632'; g.globalAlpha = Math.max(0, 1 - q2); g.fillRect(-b.s * k / 2, -b.s * k / 3, b.s * k, b.s * k * 0.66); g.restore(); }
       g.globalAlpha = 1;
-    } else if (e.kind === 'boom') {
-      const C = e.part ? PP(e.u, e.part) : P(e.u, 0.5), r = (e.big ? 26 : 12) * k * (0.4 + q), a = Math.max(0, 1 - q);
-      g.globalAlpha = a; g.fillStyle = '#c87a40'; g.beginPath(); g.arc(C.x + (e.u.side === 'p' ? 6 : -6), C.y, r, 0, 7); g.fill();
-      g.fillStyle = '#e0b060'; g.beginPath(); g.arc(C.x, C.y, r * 0.55, 0, 7); g.fill();
-      if (e.big) { g.fillStyle = '#5a544c'; g.beginPath(); g.arc(C.x, C.y - r * 0.6, r * 0.8, 0, 7); g.fill(); }
-      g.globalAlpha = 1;
     } else if (e.kind === 'ring') {
       const C = P(e.u, 0.5), r = 60 * k * q; g.strokeStyle = '#90a8c8'; g.globalAlpha = Math.max(0, 1 - q); g.lineWidth = 4 * k; g.beginPath(); g.ellipse(C.x, C.y + 30 * k, r * 1.6, r * 0.5, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     }
   }
+  FX.draw(g, t);
   // numbers
   for (let i = pops.length - 1; i >= 0; i--) { if (t - pops[i].t0 > 1.1) pops.splice(i, 1); }
   g.textAlign = 'center'; g.textBaseline = 'middle';
