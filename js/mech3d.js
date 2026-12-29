@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=44';
-import { TOON } from './world3d.js?v=44';
-import { hash } from './render.js?v=44';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=44';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=44';
+import { ITEM } from './data.js?v=45';
+import { TOON } from './world3d.js?v=45';
+import { hash } from './render.js?v=45';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=45';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=45';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -365,7 +365,7 @@ export function buildMech(u) {
         else if (fam === 'blade') { cyl(hand, 0.022, 0.18, mats.metalD, 0, 0, 0.06, part, 'z', 6); blk(hand, 0.06, 0.03, 0.04, mats.trim, 0, 0, 0.16, part); pr(hand, [0.015, 0.07, 0.008, 0.04, 0.5], mats.metal, 0, 0, 0.42, part, [Math.PI / 2, 0, 0]); blk(hand, 0.018, 0.012, 0.46, mats.edge, 0, 0.034, 0.42, part); }
         else {
           cyl(hand, 0.025, 0.56, mats.metal, 0, 0, 0.2, part, 'z', 6);
-          if (fam === 'axe') { pr(hand, [0.03, 0.08, 0.03, 0.2, 0.22], mats.metal, 0, 0.08, 0.43, part); blk(hand, 0.042, 0.228, 0.02, mats.lamp, 0, 0.08, 0.535, part); }
+          if (fam === 'axe') { pr(hand, [0.03, 0.08, 0.03, 0.2, 0.22], mats.metal, 0, -0.08, 0.43, part, [Math.PI, 0, 0]); blk(hand, 0.042, 0.228, 0.02, mats.lamp, 0, -0.08, 0.535, part); } // 斧刃朝前（劈下去的那一面）
           else if (fam === 'hammer') { blk(hand, 0.13, 0.14, 0.22, mats.metalD, 0, 0, 0.47, part); blk(hand, 0.14, 0.03, 0.02, mats.trim, 0, 0.04, 0.47, part); }
           else cyl(hand, 0.04, 0.14, mats.jet, 0, 0, 0.47, part, 'z', 6); // shock rod
         }
@@ -530,7 +530,8 @@ export function poseMech(m, u, pose) {
   // on guard the gun arm is half raised and the other arm comes up in front
   const gd = Math.max(st * 0.35, pose.guard || 0), aR = Math.max(aim, st * I2.gun + Math.sin(t * I2.rate * 1.9) * 0.008 * st, gd * 0.55), gL = Math.max(st * 0.5, pose.guard || 0);
   m.armR.up.rotation.x = restR.s * (1 - aR) + aimS * aR; m.armR.el.rotation.x = restR.e * (1 - aR);
-  m.armL.up.rotation.x = restL.s * (1 - gL) - (0.55 + I2.off) * gL + Math.sin(t * I2.rate * 2.1) * 0.01 * st; m.armL.el.rotation.x = restL.e * (1 - gL) - 1.2 * gL;
+  const meleeL = ITEM[u.wL]?.cat === 'melee'; // 左手拿近戰武器：手臂往前、武器斜舉、刃朝敵人，不是像盾那樣舉到頭後
+  m.armL.up.rotation.x = restL.s * (1 - gL) - ((meleeL ? 0.3 : 0.55) + I2.off) * gL + Math.sin(t * I2.rate * 2.1) * 0.01 * st; m.armL.el.rotation.x = restL.e * (1 - gL) - (meleeL ? 0.85 : 1.2) * gL;
   if (pose.swing != null) { const A = pose.swingL ? m.armL : m.armR; A.up.rotation.x = pose.swing; A.el.rotation.x = -0.3; } // a melee blow, with whichever arm holds the weapon
   if (pose.armR) { m.armR.up.rotation.x = pose.armR.s; m.armR.el.rotation.x = pose.armR.e; }
   if (pose.armL) { m.armL.up.rotation.x = pose.armL.s; m.armL.el.rotation.x = pose.armL.e; }

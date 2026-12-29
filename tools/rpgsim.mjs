@@ -1,11 +1,11 @@
 // node tools/rpgsim.mjs [from] [to] [runs] — 無頭模擬 RPG 版：每場任務走一趟場景（隨機遇敵若干場，耐久不回復，用修理包），
 // 最後打關鍵戰。雙方都用電腦的選擇。報告：關鍵戰勝率、遇敵勝率、結束時隊伍等級、平均戰鬥時間（秒）。
-import { CAMPAIGN, JOINERS } from '../js/campaign.js?v=44';
-import { enemyKit, rng } from '../js/mapgen.js?v=44';
-import { learn } from '../js/rules.js?v=44';
-import { START, PILOTS } from '../js/data.js?v=44';
-import { fighter, newBattle, tick, beginTurn, autoAct, outcome, up, setRandom, rewards, restBeforeKey } from '../js/rpg/atb.js?v=44';
-import { makeField, formation } from '../js/rpg/field.js?v=44';
+import { CAMPAIGN, JOINERS } from '../js/campaign.js?v=45';
+import { enemyKit, rng } from '../js/mapgen.js?v=45';
+import { learn } from '../js/rules.js?v=45';
+import { START, PILOTS } from '../js/data.js?v=45';
+import { fighter, newBattle, tick, beginTurn, autoAct, outcome, up, setRandom, rewards, restBeforeKey } from '../js/rpg/atb.js?v=45';
+import { makeField, formation } from '../js/rpg/field.js?v=45';
 
 const [from = 0, to = CAMPAIGN.length - 1, runs = 4] = process.argv.slice(2).map(Number);
 const ROLE = { kai: 'assault', sera: 'sniper', barto: 'heavy', holt: 'heavy', dora: 'heavy', theo: 'sniper', alex: 'brawler', rein: 'brawler' };

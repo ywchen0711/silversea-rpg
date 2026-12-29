@@ -6,9 +6,9 @@
 // strip of asphalt with poles beside it, concrete a pad with crates, water a dark pool, and so on. Off the map the
 // theme decides. Nothing stands where the two machines fight or in front of the camera.
 import * as THREE from '../lib/three.module.min.js';
-import { GFX } from '../mech3d.js?v=44';
-import { TOON } from '../world3d.js?v=44';
-import { P, hash } from '../render.js?v=44';
+import { GFX } from '../mech3d.js?v=45';
+import { TOON } from '../world3d.js?v=45';
+import { P, hash } from '../render.js?v=45';
 
 const mats = new Map();
 function mat(col, opt = {}) {
