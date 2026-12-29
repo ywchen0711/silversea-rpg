@@ -25,14 +25,18 @@ import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './p
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
-const KEY = 'silversea-rpg.save', GAME = 'silversea-rpg';
+// 三個存檔欄位：第 1 格沿用原本的存檔；雲端同步時各格是不同的遊戲代號
+const SLOTS = [{ key: 'silversea-rpg.save', game: 'silversea-rpg' }, { key: 'silversea-rpg.save2', game: 'silversea-rpg-2' }, { key: 'silversea-rpg.save3', game: 'silversea-rpg-3' }];
+let slot = (() => { try { return Math.max(0, Math.min(2, +localStorage.getItem('silversea-rpg.slot') || 0)); } catch (e) { return 0; } })();
+const setSlot = (i) => { slot = i; try { localStorage.setItem('silversea-rpg.slot', String(i)); } catch (e) { /* ignore */ } };
+const readSlot = (i) => { try { return JSON.parse(localStorage.getItem(SLOTS[i].key)); } catch (e) { return null; } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = null; // the saved game
-const loadSave = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+const loadSave = () => readSlot(slot);
 let prefs = Object.assign({ lang: 'zh', anim: true, auto: false }, (() => { try { return JSON.parse(localStorage.getItem('silversea-rpg.prefs')) || {}; } catch (e) { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem('silversea-rpg.prefs', JSON.stringify(prefs)); } catch (e) { /* ignore */ } };
 let cloud = null;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); cloud?.touch(GAME, KEY); } catch (e) { /* ignore */ } };
+const save = () => { try { const sl = SLOTS[slot]; S.savedAt = Date.now(); localStorage.setItem(sl.key, JSON.stringify(S)); cloud?.touch(sl.game, sl.key); } catch (e) { /* ignore */ } };
 const T = () => TXT[prefs.lang], L = (o) => (prefs.lang === 'en' && o.en ? o.en : o.zh);
 const pname = (u) => L(PILOTS[u.pilot]);
 const iname = (id) => { const x = ITEM[id]; return x ? (x.zh ? L(x) : x.name) : T().none; };
@@ -128,17 +132,18 @@ function objText(win) {
   }
 }
 function title() {
-  mode = 'title'; hideAll(); playMusic('title'); const t = T(), sv = loadSave();
-  const M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
+  mode = 'title'; hideAll(); playMusic('title'); const t = T(), en = prefs.lang === 'en';
+  const when = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const slotsHtml = SLOTS.map((_, i) => { const sv = readSlot(i), M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
+    return `<div class="saveslot${i === slot ? ' cur' : ''}"><button class="big ${sv ? '' : 'ghost'}" data-act="${sv ? 'continue' : 'new'}" data-slot="${i}">${en ? 'Slot' : '存檔'} ${i + 1}${sv ? `・${t.cont}` : `・${t.start}`}<small>${sv ? `${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}${sv.savedAt ? '　' + when(sv.savedAt) : ''}` : en ? '(empty)' : '（空的）'}</small></button>${sv ? `<button class="small slotx" data-act="slotnew" data-slot="${i}" title="${en ? 'Start over in this slot' : '在這格重新開始'}">${en ? 'New' : '重新開始'}</button><button class="small slotx" data-act="slotdel" data-slot="${i}">${en ? 'Delete' : '刪除'}</button>` : ''}</div>`; }).join('');
   $('#screen').innerHTML = `<div class="title"><div class="tcast">${['rein', 'kai', 'sera'].map((k) => `<img src="${Talk.facePath(k)}" alt="">`).join('')}</div><div class="logo">${t.title}</div><p>${t.sub}</p>
-    ${sv ? `<button class="big" data-act="continue">${t.cont}<small>${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}</small></button>` : ''}
-    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><button class="small" data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button><button class="small" data-act="music">🎵 ${prefs.lang === 'en' ? (musicEnabled() ? 'Music: on' : 'Music: off') : (musicEnabled() ? '音樂：開' : '音樂：關')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
+    <div class="saveslots">${slotsHtml}</div><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><button class="small" data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button><button class="small" data-act="music">🎵 ${prefs.lang === 'en' ? (musicEnabled() ? 'Music: on' : 'Music: off') : (musicEnabled() ? '音樂：開' : '音樂：關')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
   $('#screen').hidden = false;
 }
 // 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
 function openCodex() {
   if (document.getElementById('codexFrame')) return;
-  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=24';
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=25';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
   document.body.appendChild(f); sfx('click');
 }
@@ -1210,7 +1215,9 @@ document.addEventListener('keydown', (e) => { if (mode !== 'battle') return; if 
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act;
-  if (a === 'new') { if (!loadSave() || confirm(T().newGame)) newGame(); }
+  if ((a === 'new' || a === 'continue' || a === 'slotnew' || a === 'slotdel') && e.target.closest('[data-slot]')) setSlot(+e.target.closest('[data-slot]').dataset.slot);
+  if (a === 'slotdel') { if (confirm(prefs.lang === 'en' ? `Delete slot ${slot + 1}?` : `確定要刪除存檔 ${slot + 1} 嗎？`)) { try { localStorage.removeItem(SLOTS[slot].key); } catch (err) { /* ignore */ } title(); } return; }
+  if (a === 'new' || a === 'slotnew') { if (!loadSave() || confirm(T().newGame)) newGame(); }
   else if (a === 'continue') { S = Talk.ensure(loadSave()); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; camp(); }
   else if (a === 'title') title();
   else if (a === 'codex') openCodex();
@@ -1261,5 +1268,5 @@ document.addEventListener('change', (e) => { const s = e.target.closest('select[
 new ResizeObserver(resize).observe($('#stage'));
 document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant';
 resize(); title(); requestAnimationFrame(frame);
-(async () => { try { cloud = await import('/save.js'); if (await cloud.pull(GAME, KEY) && mode === 'title') title(); } catch (e) { cloud = null; } })();
+(async () => { try { cloud = await import('/save.js'); let got = false; for (const sl of SLOTS) if (await cloud.pull(sl.game, sl.key)) got = true; if (got && mode === 'title') title(); } catch (e) { cloud = null; } })();
 window.IF = { get FB() { return FB; }, get AB() { return AB; }, startField, ATB, fieldWalk, passable, interact, camp, get prefs() { return prefs; }, story: (ls) => story(ls), W3, B3, weaponsOf, endBattle, get B() { return B; }, get S() { return S; }, set S(v) { S = v; }, sortie, tapTile, enemyTurn, attack, prefs, CAMPAIGN, prepare, patrol, over: () => over(), base };

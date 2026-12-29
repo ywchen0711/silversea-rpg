@@ -19,7 +19,7 @@ const LORE = { ...LORE0, ...PARTS };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 進度：存檔目前所在的章節（0 起算）
-const save = (() => { try { return JSON.parse(localStorage.getItem('silversea-rpg.save')); } catch (e) { return null; } })();
+const save = (() => { try { const i = Math.max(0, Math.min(2, +localStorage.getItem('silversea-rpg.slot') || 0)); return JSON.parse(localStorage.getItem(['silversea-rpg.save', 'silversea-rpg.save2', 'silversea-rpg.save3'][i])); } catch (e) { return null; } })(); // 目前選的存檔欄位
 const reached = save ? CAMPAIGN[Math.min(save.mi, CAMPAIGN.length - 1)].ch : 0;
 let spoil = localStorage.getItem('silversea-rpg.codexSpoil') === '1';
 const open = (e) => spoil || (e.ch ?? 0) <= reached;

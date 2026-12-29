@@ -1,0 +1,32 @@
+// node tools/slottest.mjs [截圖] — 三個存檔欄位：各自開新遊戲、各自存檔，互不影響；刪除；舊存檔在第 1 格
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..'), out = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1280, height: 800 });
+const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('dialog', (d) => d.accept());
+await page.setRequestInterception(true);
+page.on('request', (r) => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' }[path.extname(f)] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+await page.goto('http://local.test/'); await page.evaluate(() => localStorage.clear()); await page.goto('http://local.test/'); await wait(1500);
+await page.evaluate(() => document.querySelector('[data-act="new"]').click()); await wait(800); // 一個真的存檔，當成「原本的存檔」
+await page.evaluate(() => { const k = 'silversea-rpg.save', s = JSON.parse(localStorage.getItem(k)); s.mi = 5; s.money = 999; s.chSeen = 1; localStorage.setItem(k, JSON.stringify(s)); localStorage.removeItem('silversea-rpg.slot'); });
+await page.goto('http://local.test/'); await wait(1500);
+const slots = () => page.evaluate(() => [...document.querySelectorAll('.saveslot .big')].map((x) => x.innerText.replace(/\s+/g, ' ')));
+let s = await slots(); ok(s.length === 3, 'three slots: ' + s.join(' / '));
+ok(/繼續/.test(s[0]) && /任務 6/.test(s[0]) && /空的/.test(s[1]) && /空的/.test(s[2]), 'the old save is slot 1, slots 2 and 3 empty');
+if (out) await page.screenshot({ path: path.join(out, 'slots.png') });
+await page.evaluate(() => document.querySelector('[data-slot="1"][data-act="new"]').click()); await wait(800);
+ok(await page.evaluate(() => JSON.parse(localStorage.getItem('silversea-rpg.save2'))?.mi === 0 && JSON.parse(localStorage.getItem('silversea-rpg.save')).mi === 5), 'new game in slot 2 leaves slot 1 alone');
+await page.goto('http://local.test/'); await wait(1500);
+s = await slots(); ok(/繼續/.test(s[1]) && /空的/.test(s[2]), 'slot 2 now has a game: ' + s[1]);
+await page.evaluate(() => document.querySelector('[data-slot="0"][data-act="continue"]').click()); await wait(800);
+ok(await page.evaluate(() => IF.S.mi === 5 && IF.S.money === 999), 'continue slot 1 loads its own progress');
+await page.goto('http://local.test/'); await wait(1500);
+await page.evaluate(() => document.querySelector('[data-slot="1"][data-act="slotdel"]').click()); await wait(500);
+s = await slots(); ok(/空的/.test(s[1]) && /繼續/.test(s[0]), 'slot 2 deleted, slot 1 kept');
+ok(errs.length === 0, 'no errors ' + errs.join(' | '));
+await b.close();
