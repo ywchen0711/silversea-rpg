@@ -1,10 +1,10 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=40';
-import * as W3 from '../world3d.js?v=40';
-import { P, hash } from '../render.js?v=40';
-import { PART_ZH } from './atb.js?v=40';
-import { buildStage, disposeStage } from './stage3d.js?v=40';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=41';
+import * as W3 from '../world3d.js?v=41';
+import { P, hash } from '../render.js?v=41';
+import { PART_ZH } from './atb.js?v=41';
+import { buildStage, disposeStage } from './stage3d.js?v=41';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
 function pixTex(w, h, paint, fine) {
@@ -181,8 +181,9 @@ export function render(g, W, H, opt = {}) {
   cmr.position.set(0.4 + (Math.random() - 0.5) * sk, d * 0.34 + (Math.random() - 0.5) * sk, d); cmr.lookAt(0.2, 0.35, 0.5); cmr.updateProjectionMatrix();
   for (const v of units) {
     const u = v.u, f = v.side === 'p' ? -1 : 1;
-    let x = v.home.x + f * v.off * (v.side === 'p' ? 1 : 1), z = v.home.z, walk = 0, phase = t * 8 + v.ph, crouch = 0, lean = 0, guard = v.guard ? 0.6 : 0;
-    if (v.dash) { const k = sm(Math.min(1, (t - v.dash.t0) / v.dash.dur)); x = lerp(v.dash.from.x, v.dash.to.x, k); z = lerp(v.dash.from.z, v.dash.to.z, k); walk = k < 1 ? 1 : 0; phase = t * 16; }
+    v.offS = (v.offS || 0) + (v.off - (v.offS || 0)) * Math.min(1, (t - (v.lt ?? t)) * 9); // 往前踏一步，不是瞬間移動
+    let x = v.home.x + f * v.offS, z = v.home.z, walk = 0, phase = t * 8 + v.ph, crouch = 0, lean = 0, guard = v.guard ? 0.6 : 0;
+    if (v.dash) { const k = sm(Math.min(1, (t - v.dash.t0) / v.dash.dur)); x = lerp(v.dash.from.x, v.dash.to.x, k); z = lerp(v.dash.from.z, v.dash.to.z, k); }
     if (v.cover) { const k = Math.min(1, (t - v.cover.t0) / 0.3), back = t - v.cover.t0 > 1.6 ? Math.min(1, (t - v.cover.t0 - 1.6) / 0.3) : 0; const tx = v.cover.to.x + f * 0.7, tz = v.cover.to.z; x = lerp(lerp(v.home.x, tx, sm(k)), v.home.x, sm(back)); z = lerp(lerp(v.home.z, tz, sm(k)), v.home.z, sm(back)); guard = 1; if (back >= 1) v.cover = null; }
     const fl = t - v.flinch, env = fl < 0.45 ? Math.sin(Math.min(1, fl / 0.08) * Math.PI / 2) * (1 - fl / 0.45) : 0, amp = (v.heavy ? 1 : 0.35) * env;
     const flinch = v.hitPart === 'body' ? (fl < 0.35 ? Math.sin(fl * 40) * (1 - fl / 0.35) : 0) : 0;
@@ -194,12 +195,16 @@ export function render(g, W, H, opt = {}) {
     if (up(u)) { v.dyingAt = 0; v.dead = 0; } else if (dying >= 1) v.dead = 1;
     // low on strength: it kneels (FF6)
     if (up(u) && u.hpN < u.mhp * 0.25) crouch = 0.35;
+    // 移動時真的邁步：步伐跟著實際走的距離，停下來就回到架式
+    { const dt2 = Math.max(1e-3, t - (v.lt ?? t)), dd = v.lx == null ? 0 : Math.hypot(x - v.lx, z - v.lz); v.lx = x; v.lz = z; v.lt = t;
+      const want = Math.min(1, (dd / dt2) / 1.6); v.walkS = (v.walkS || 0) + (want - (v.walkS || 0)) * (want > (v.walkS || 0) ? 0.5 : 0.18); v.stride = (v.stride || 0) + dd * 6.5;
+      if (v.walkS > 0.06) { walk = v.walkS; phase = v.stride; } }
     const air = v.m.air ? 1.0 + Math.sin(t * 1.7 + v.ph) * 0.05 - dying * 0.9 : 0;
     v.m.holder.position.set(x, air - dying * (v.m.vehicle ? 0.1 : 0.2), z);
     v.m.holder.rotation.y = f * (Math.PI / 2) + (v.side === 'p' ? 0.28 : -0.28);
     v.m.group.rotation.x = v.m.air ? dying * 0.5 : -dying * dying * 1.0;
     const mz = t - (v.muzzle || -9) < 0.06;
-    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * 1.3 + v.ph), twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
+    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * 1.3 + v.ph), twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
     v.m.fade(dying > 0.6 ? 1 - (dying - 0.6) / 0.4 * 0.85 : 1);
     v.m.holder.visible = !(dying >= 1 && v.side === 'e');
   }
@@ -273,3 +278,4 @@ export function unitAt(cx, cy, W, H) {
   for (const v of units) { if (!up(v.u) && v.side === 'e') continue; v.m.holder.updateWorldMatrix(true, false); v3.set(0, 0.55, 0).applyMatrix4(v.m.holder.matrixWorld).project(cmr); const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H, dd = Math.hypot(x - cx, y - cy); if (dd < bd) { bd = dd; best = v.u; } }
   return best;
 }
+export const _units = () => units; // 測試用

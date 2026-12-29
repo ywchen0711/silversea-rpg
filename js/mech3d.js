@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=40';
-import { TOON } from './world3d.js?v=40';
-import { hash } from './render.js?v=40';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=40';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=40';
+import { ITEM } from './data.js?v=41';
+import { TOON } from './world3d.js?v=41';
+import { hash } from './render.js?v=41';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=41';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=41';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -481,7 +481,7 @@ export function poseMech(m, u, pose) {
   // legs: the same stride as the sprites; the hips ride as high as the straighter leg
   const lame = u.hp.legs <= 0 ? 0.35 : 1;
   const leg = (p) => { const th = 0.55 * Math.sin(p) * w * lame, bend = 0.15 + 1.05 * w * lame * Math.max(0, Math.cos(p)); return { th, bend }; };
-  const breathe = Math.sin(t * 2.2) * 0.006 * (1 - w), st = (pose.stance || 0) * (w < 0.5 ? 1 : 0), sway = pose.sway || 0;
+  const breathe = Math.sin(t * 2.2) * 0.006 * (1 - w), st = (pose.stance || 0) * Math.max(0, 1 - w * 2), sway = pose.sway || 0;
   if (m.legL) {
     const a = leg(ph + Math.PI), b = leg(ph), H = (l) => Math.cos(l.th) * 0.24 + Math.cos(l.th - l.bend) * 0.32 + 0.08;
     let hipY = Math.max(H(a), H(b)) + 0.02 + breathe;
@@ -489,16 +489,19 @@ export function poseMech(m, u, pose) {
       // standing to fight: the left foot forward, the right one back, both knees bent to the same lowered hip height,
       // each shin solved so its foot stays flat on the ground
       // 雙腳釘在地上不動，只用膝蓋微微起伏 (呼吸) 來表現重心在換
-      a.th += 0.17 * st; b.th -= 0.13 * st;
-      hipY = Math.min(Math.cos(a.th) * 0.24, Math.cos(b.th) * 0.24) + 0.32 * Math.cos(0.2 * st) + 0.08 + 0.02 + breathe * 2 - Math.min(1, pose.crouch || 0) * 0.13 - (0.5 - 0.5 * Math.cos(t * 1.6)) * 0.012 * st;
+      // 戰鬥架式：左腳在前、右腳在後，膝蓋確實彎下去（腿伸直時一點點起伏就會讓兩個膝蓋一起大晃）；
+      // 待機時重心在前後腳之間慢慢移動（兩條大腿一起往前、往後），不是上下彈
+      const shift = Math.sin(t * 0.9) * 0.05 + Math.sin(t * 2.3) * 0.012;
+      a.th = a.th * (1 - st) + (0.34 + shift) * st; b.th = b.th * (1 - st) + (-0.24 + shift) * st;
+      hipY = hipY * (1 - st) + (0.585 + Math.sin(t * 2.2) * 0.003 - Math.min(1, pose.crouch || 0) * 0.13) * st;
       for (const l of [a, b]) l.bend = l.th + Math.acos(Math.max(-1, Math.min(1, (hipY - 0.02 - 0.08 - Math.cos(l.th) * 0.24) / 0.32)));
     }
     for (const [L, l] of [[m.legL, a], [m.legR, b]]) { L.hip.position.y = hipY; L.hip.rotation.x = -l.th; L.knee.rotation.x = l.bend; L.ank.rotation.x = l.th - l.bend; }
     m.hips.position.y = hipY;
   } else if (m.legsType.hover) m.hips.position.y = 0.44 + Math.sin(t * 4) * 0.015;
   m.hips.position.x = 0; m.hips.rotation.z = 0;
-  m.torso.rotation.x = w * 0.08 * (1 - st) + (pose.lean || 0) - (pose.recoil || 0) * 0.03;
-  m.torso.rotation.y = pose.twist || 0; m.torso.rotation.z = sway * 0.025 * st + (pose.roll || 0);
+  m.torso.rotation.x = w * 0.08 * (1 - st) + (pose.lean || 0) + 0.07 * st - (pose.recoil || 0) * 0.06;
+  m.torso.rotation.y = (pose.twist || 0) + Math.sin(t * 0.7) * 0.04 * st; m.torso.rotation.z = sway * 0.025 * st + (pose.roll || 0);
   m.torso.position.x = (pose.flinch || 0) * 0.03;
   m.head.rotation.y = (pose.look || 0) + Math.sin(t * 0.7) * 0.12 * st * (1 - aim);
   m.head.rotation.x = -(pose.headKick || 0) * 0.45; m.head.rotation.z = (pose.headKick || 0) * 0.2 * Math.sign(pose.roll || 1);
@@ -507,7 +510,7 @@ export function poseMech(m, u, pose) {
   const restR = { s: -(0.1 + Math.sin(ph + Math.PI) * sw), e: -(0.6 + Math.sin(ph + Math.PI) * sw * 1.3) }, restL = { s: -(0.1 + Math.sin(ph) * sw), e: -(0.6 + Math.sin(ph) * sw * 1.3) };
   const aimS = -(Math.PI / 2) + (pose.recoil || 0) * 0.18;
   // on guard the gun arm is half raised and the other arm comes up in front
-  const gd = Math.max(st * 0.35, pose.guard || 0), aR = Math.max(aim, gd * 0.55), gL = Math.max(st * 0.5, pose.guard || 0);
+  const gd = Math.max(st * 0.35, pose.guard || 0), aR = Math.max(aim, st * 0.42 + Math.sin(t * 1.7) * 0.02 * st, gd * 0.55), gL = Math.max(st * 0.5, pose.guard || 0);
   m.armR.up.rotation.x = restR.s * (1 - aR) + aimS * aR; m.armR.el.rotation.x = restR.e * (1 - aR);
   m.armL.up.rotation.x = restL.s * (1 - gL) - 0.55 * gL + Math.sin(t * 1.9) * 0.03 * st; m.armL.el.rotation.x = restL.e * (1 - gL) - 1.2 * gL;
   if (pose.swing != null) { const A = pose.swingL ? m.armL : m.armR; A.up.rotation.x = pose.swing; A.el.rotation.x = -0.3; } // a melee blow, with whichever arm holds the weapon

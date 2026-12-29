@@ -1,7 +1,7 @@
 // 場景探索的資料：每場任務一張長地圖（下方出發，上方是目標），寶箱、隨機遇敵的敵人編隊、最後的關鍵戰。
-import { buildMission, enemyKit, rng } from '../mapgen.js?v=40';
-import { TERRAIN } from '../data.js?v=40';
-import { FACTIONS } from '../campaign.js?v=40';
+import { buildMission, enemyKit, rng } from '../mapgen.js?v=41';
+import { TERRAIN } from '../data.js?v=41';
+import { FACTIONS } from '../campaign.js?v=41';
 
 export const passable = (map, x, y) => !!map[y]?.[x] && !TERRAIN[map[y][x]].block && !TERRAIN[map[y][x]].water;
 

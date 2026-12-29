@@ -3,7 +3,7 @@
 //   支援攻擊：攻擊者旁邊（相鄰）的同伴，跟攻擊者的羈絆 ≥ 3，就會一起開火（發數減半），每回合一次。
 //   掩護：敵人攻擊一台機體已經受傷過半的同伴時，旁邊羈絆 ≥ 5、自己還健康的同伴會擋上去，每回合一次。
 // 羈絆存的是每個人跟凱的關係（S.b）；兩個都不是凱的人，用兩人羈絆的平均。
-import { alive, isStatic, dist, weaponsOf, canAttack, expected, addWill, PARTS, willOf } from './rules.js?v=40';
+import { alive, isStatic, dist, weaponsOf, canAttack, expected, addWill, PARTS, willOf } from './rules.js?v=41';
 
 export const SUPPORT_BOND = 3, COVER_BOND = 5;
 export function pairBond(bonds, a, b) {
