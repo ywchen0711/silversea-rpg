@@ -1,7 +1,7 @@
 // 場景探索的資料：每場任務一張長地圖（下方出發，上方是目標），寶箱、隨機遇敵的敵人編隊、最後的關鍵戰。
-import { buildMission, enemyKit, rng } from '../mapgen.js?v=45';
-import { TERRAIN } from '../data.js?v=45';
-import { FACTIONS } from '../campaign.js?v=45';
+import { buildMission, enemyKit, rng } from '../mapgen.js?v=46';
+import { TERRAIN } from '../data.js?v=46';
+import { FACTIONS } from '../campaign.js?v=46';
 
 export const passable = (map, x, y) => !!map[y]?.[x] && !TERRAIN[map[y][x]].block && !TERRAIN[map[y][x]].water;
 
@@ -20,7 +20,13 @@ export function makeField(M, seed = M.seed || 1) {
   if (!goal) { for (let y = 0; y < 4 && !goal; y++) for (let k = 0; k < W && !goal; k++) { const x = (Math.floor(W / 2) + (k % 2 ? -1 : 1) * Math.ceil(k / 2) + W) % W; if (passable(map, x, y)) goal = [x, y]; } }
   // the key battle at the goal: the commander and the officers, or the strongest of the rest
   const keyTeam = boss ? [boss, ...named].slice(0, 3) : [...named, ...grunts.sort((a, c) => c.lv - a.lv)].slice(0, 3);
-  const pool = grunts.length ? grunts : b.foes.filter((f) => !f.boss);
+  // 隨機遇敵的敵人池：任務本身的雜兵再加一批同陣營、同世代的（另一個種子），湊到六到八種，野外不會一直是同三台
+  const pool = grunts.length ? [...grunts] : b.foes.filter((f) => !f.boss);
+  const sig = (f) => [f.cls, f.body, f.wR, f.wL, f.sh, f.legs].join('/');
+  for (let k = 1; k <= 3 && pool.length < 6; k++) {
+    const b2 = buildMission({ ...M, seed: seed * 13 + k * 101, size: [W, H], slots: 1, paint: fac.paint, pilot: (cls, R2) => fac.pilot(R2), obj: 'all', n: (M.n || 5) + 2, boss: null, named: null });
+    for (const f of b2.foes) if (!f.boss && f.lv <= (M.lv || 1) + 1 && pool.length < 8 && !pool.some((o) => sig(o) === sig(f))) pool.push(f);
+  }
   // supply crates: off the straight way up
   const chests = [];
   for (let k = 0; k < 200 && chests.length < 3; k++) {

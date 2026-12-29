@@ -1,12 +1,12 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
-import { buildMech, poseMech, idleStyle, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=45';
-import * as W3 from '../world3d.js?v=45';
-import { P, hash } from '../render.js?v=45';
-import { PART_ZH } from './atb.js?v=45';
-import { buildStage, disposeStage } from './stage3d.js?v=45';
-import * as FX from './atbfx.js?v=45';
-import { ITEM } from '../data.js?v=45';
+import { buildMech, poseMech, idleStyle, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=46';
+import * as W3 from '../world3d.js?v=46';
+import { P, hash } from '../render.js?v=46';
+import { PART_ZH } from './atb.js?v=46';
+import { buildStage, disposeStage } from './stage3d.js?v=46';
+import * as FX from './atbfx.js?v=46';
+import { ITEM } from '../data.js?v=46';
 const ITEM_CAT = (id) => ITEM[id]?.cat;
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
@@ -210,6 +210,8 @@ export function render(g, W, H, opt = {}) {
     v.m.group.rotation.x = v.m.air ? dying * 0.5 : -dying * dying * 1.0;
     const mz = t - (v.muzzle || -9) < 0.06;
     poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, idle: v.idle, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing: swing > 0.001 ? -2.4 + 1.9 * swing : null, swingL: ITEM_CAT(u.wR) !== 'melee' && ITEM_CAT(u.wL) === 'melee', stance: dying ? 0 : 1, sway: Math.sin(t * v.idle.rate * 1.3 + v.ph) * 0.45, twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
+    // 被打中的部件閃紅：約半秒，一明一暗
+    { const fh = t - v.flinch, lit = fh >= 0 && fh < 0.5 && Math.floor(fh * 14) % 2 === 0; if (v.m.flash) for (const p of ['body', 'armL', 'armR', 'legs']) v.m.flash(p, lit && p === v.hitPart, !!v.m['dead' + p]); }
     v.m.fade(dying > 0.6 ? 1 - (dying - 0.6) / 0.4 * 0.85 : 1);
     v.m.holder.visible = !(dying >= 1 && v.side === 'e');
   }

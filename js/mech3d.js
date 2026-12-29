@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=45';
-import { TOON } from './world3d.js?v=45';
-import { hash } from './render.js?v=45';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=45';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=45';
+import { ITEM } from './data.js?v=46';
+import { TOON } from './world3d.js?v=46';
+import { hash } from './render.js?v=46';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=46';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=46';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -207,6 +207,8 @@ export function prism(wb, db, wt, dt, h, dz = 0, dx = 0) {
 export function cylGeo(r1, r2, len, n = 8) { if (GFX.hi) n = Math.max(24, n * 3); const key = `y${r1},${r2},${len},${n}`; if (!geoCache.has(key)) geoCache.set(key, new THREE.CylinderGeometry(r1, r2, len, n)); return geoCache.get(key); }
 
 // the materials and little builders every machine is made with (the vehicles too, in vehicle3d.js)
+// 盜匪拼裝機用的鏽色板（和 colours() 的色票同格式：暗到亮五階）
+const SCRAP = ['#341c16', '#52301f', '#70422a', '#8a5636', '#a06c48'];
 export function kit(u) {
   const C = colours(u);
   const T = (map, extra = {}) => new THREE.MeshToonMaterial({ map, gradientMap: TOON, ...extra });
@@ -220,6 +222,7 @@ export function kit(u) {
       dead: P({ color: '#2e2924', roughness: 0.9, metalness: 0.1 }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
       edge: P({ color: C.paint[4], roughness: 0.5, metalness: 0.4 }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
+      hit: P({ color: '#b03424', emissive: '#5c140c', roughness: 0.6, metalness: 0.1 }), scrap: P({ map: armourTexHi(SCRAP, 2), roughness: 0.8, metalness: 0.2 }),
     };
     return kitWith(u, C, mats);
   }
@@ -231,6 +234,7 @@ export function kit(u) {
     dead: new THREE.MeshToonMaterial({ color: '#2e2924', gradientMap: TOON }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
     edge: new THREE.MeshToonMaterial({ color: C.paint[4], gradientMap: TOON }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
+    hit: new THREE.MeshToonMaterial({ color: '#b83828', emissive: '#4c100a', gradientMap: TOON }), scrap: T(armourTex(SCRAP, 2)),
   };
   return kitWith(u, C, mats);
 }
@@ -250,7 +254,9 @@ export function buildMech(u) {
   const K = kit(u);
   if (ITEM[u.body]?.cls && ITEM[u.body].cls !== 'wanzer') return buildVehicle(u, K);
   const { mats, group, parts, put, pr, blk, cyl, rivets, pivot } = K;
-  const legs = ITEM[u.legs], BD = BODY[ITEM[u.body]?.look || u.body] || BODY.B1;
+  const legs = ITEM[u.legs], BD0 = BODY[ITEM[u.body]?.look || u.body] || BODY.B1;
+  // 陣營外觀：赫利昂一律護目鏡頭盔（制式），無人機一律單眼頭
+  const FAC = FACTION_OF[u.pilot] || null, BD = FAC === 'helion' ? { ...BD0, head: 'visor' } : FAC === 'drone' ? { ...BD0, head: 'mono' } : BD0;
 
   // ---- the waist: narrow, with a skirt of plates
   const hips = pivot(group, 0, 0.42, 0);
@@ -314,6 +320,7 @@ export function buildMech(u) {
     for (const s2 of [-1, 1]) cyl(head, 0.025, 0.04, mats.metal, s2 * 0.11, 0.06, 0.02, 'body', 'x');
     cyl(head, 0.007, 0.22, mats.metal, -0.06, 0.24, -0.06, 'body', 'y', 4); blk(head, 0.025, 0.025, 0.025, mats.lamp, -0.06, 0.35, -0.06, 'body');
   }
+  factionLook(K, FAC, { torso, shell, head, hips, BD });
   // ---- a missile launcher on the shoulder
   if (u.sh) {
     const L = pivot(torso, -0.24 * BD.kw, 0.5 * BD.kh, -0.12); parts.launcher = L;
@@ -438,10 +445,42 @@ export function buildMech(u) {
     legL = leg(1); legR = leg(-1);
   }
   if (SG && SG.extra) SG.extra(K, { torso, shell, head, hips, BD });   // the signature machine's own silhouette
+  if (FAC === 'bandit') mismatch(K, u);
   return finish(K, { hips, torso, head, eye, sweep, armR, armL, legL, legR, legsType: legs });
 }
 
 // ---- the end of every build: the depth fix, a health bar, a commander's star, a marker over the selected machine
+// ---------------------------------------------------------------- faction looks
+// 敵方陣營一眼看得出來：盜匪是拼裝機（焊上去的鏽鐵板、顏色不一的手臂或腳）、赫利昂是制式黑甲（同款頭盔、肩甲、
+// 胸前細飾條）、無人機是單眼頭加天線束，沒有駕駛艙玻璃。
+const FACTION_OF = { bandit: 'bandit', hguard: 'helion', drone: 'drone' };
+function factionLook(K, FAC, { shell, head }) {
+  if (!FAC) return;
+  const { mats, blk, pr, cyl, rivets, u } = K, h = hashU(u);
+  if (FAC === 'bandit') {
+    // welded-on scrap plates, at odd angles, different on every machine
+    const spots = [[-0.18, 0.12, 0.25], [0.2, 0.26, 0.24], [0.3, 0.1, 0.15], [-0.3, 0.3, 0.1], [0.05, 0.05, 0.27], [-0.1, 0.38, 0.2]];
+    for (let i = 0; i < 3; i++) { const [x, y, z] = spots[(h + i * 2) % spots.length], r = (((h >> (i * 3)) & 7) - 3.5) * 0.08;
+      blk(shell, 0.14 + (i % 2) * 0.05, 0.1, 0.02, i === 1 ? mats.metalD : mats.scrap, x, y, z, 'body', [0, 0, r]);
+      rivets(shell, [[x - 0.05, y + 0.03, z + 0.012], [x + 0.05, y - 0.03, z + 0.012]], 'body'); }
+    blk(shell, 0.5, 0.06, 0.02, mats.scrap, 0, 0.0, 0.25, 'body', [0, 0, 0.06]); // a ram bar bolted across the hips
+    if (h & 1) for (const s of [-1, 1]) pr(shell, [0.03, 0.02, 0.01, 0.01, 0.12], mats.metal, s * 0.3, 0.5, 0.05, 'body'); // spikes on the shoulders
+  } else if (FAC === 'helion') {
+    for (const s of [-1, 1]) { pr(shell, [0.2, 0.26, 0.16, 0.22, 0.08, 0, s * 0.02], mats.paint2, s * 0.36, 0.46, 0, 'body', [0, 0, s * -0.28]); blk(shell, 0.2, 0.012, 0.012, mats.trim, s * 0.36, 0.5, 0.12, 'body', [0, 0, s * -0.28]); }
+    for (const y of [0.17, 0.12]) blk(shell, 0.3, 0.008, 0.01, mats.trim, 0, y, 0.24, 'body');
+  } else if (FAC === 'drone') {
+    blk(shell, 0.34, 0.06, 0.03, mats.metalD, 0, 0.335, 0.29, 'body', [-0.3, 0, 0]); // the cockpit is plated over
+    for (const [x, z, l] of [[0.05, -0.06, 0.2], [0.08, -0.03, 0.14], [-0.02, -0.08, 0.17]]) cyl(head, 0.006, l, mats.metal, x, 0.16 + l / 2, z, 'body', 'y', 4);
+    blk(head, 0.12, 0.02, 0.08, mats.metalD, 0, 0.14, -0.06, 'body');
+  }
+}
+// a bandit machine: one limb taken from another machine, in a different colour
+function mismatch(K, u) {
+  const { mats, parts } = K, part = ['armL', 'armR', 'legs'][hashU(u) % 3];
+  for (const mesh of parts[part] || []) if (mesh.userData.mat === mats.paint || mesh.userData.mat === mats.paint2 || mesh.userData.mat === mats.accent) { mesh.material = mats.scrap; mesh.userData.mat = mats.scrap; }
+}
+const hashU = (u) => { let x = 7; for (const c of String(u.uid ?? u.id ?? '') + (u.body || '') + (u.wR || '') + (u.x ?? '') + (u.y ?? '')) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+
 export function finish(K, extra) {
   const { u, mats, group, hit, parts } = K, top = extra.top ?? 1.4;
   // many small parts sit flush on bigger ones; two faces in the same plane flicker as the GPU flips between them.
@@ -465,7 +504,8 @@ export function finish(K, extra) {
       mark.visible = sel; mark.position.y = top + 0.3 + (Math.floor(t * 4) % 2) * 0.04; bar.visible = u2.hp.body > 0;
     },
     // a part flashes white while it is being hit
-    flash(part, on, dead) { for (const mesh of parts[part] || []) mesh.material = on ? mats.white : dead ? mats.dead : mesh.userData.mat; },
+    // 被打中的部件閃紅
+    flash(part, on, dead) { for (const mesh of parts[part] || []) { const want = on ? mats.hit : dead ? mats.dead : mesh.userData.mat; if (mesh.material !== want) mesh.material = want; } },
   };
 }
 

@@ -26,11 +26,11 @@ export const FACTIONS = {
 const S = (id, zh, en, spec) => ({ id, zh, en, ...spec });
 const SPECS = [
   // ---- 第一章　統一日
-  S('c1m1', '白鷗', 'The Gulls', { theme: 'plains', weather: 'clear', obj: 'all', mix: 'wz3', faction: 'bandit' }),
-  S('c1m2', '舊城區的車隊', 'The Old Town Convoy', { theme: 'city', weather: 'clear', obj: 'escort', mix: 'wz4', reinf: [[3, 'wz1']], faction: 'bandit' }),
-  S('c1m3', '港口的影子', 'Shadows at the Harbour', { theme: 'harbor', weather: 'night', obj: 'destroy', targets: 3, mix: 'wz4', faction: 'helion' }),
-  S('c1m4', '統一日', 'Unity Day', { theme: 'city', weather: 'clear', obj: 'defend', turns: 6, mix: 'wz4', reinf: [[2, 'wz2'], [4, 'wz2']], faction: 'drone', leave: ['holt'] }),
-  S('c1m5', '雪地裡的指揮機', 'The Commander in the Snow', { theme: 'snow', weather: 'dusk', obj: 'boss', mix: 'wz4', boss: { pilot: 'shade' }, faction: 'drone', joinBefore: ['dora'] }),
+  S('c1m1', '白鷗', 'The Gulls', { theme: 'plains', weather: 'clear', obj: 'all', mix: 'wz3 apc1', faction: 'bandit' }),
+  S('c1m2', '舊城區的車隊', 'The Old Town Convoy', { theme: 'city', weather: 'clear', obj: 'escort', mix: 'wz4 apc1', reinf: [[3, 'wz1']], faction: 'bandit' }),
+  S('c1m3', '港口的影子', 'Shadows at the Harbour', { theme: 'harbor', weather: 'night', obj: 'destroy', targets: 3, mix: 'wz4 spg1', faction: 'helion' }),
+  S('c1m4', '統一日', 'Unity Day', { theme: 'city', weather: 'clear', obj: 'defend', turns: 6, mix: 'wz4 apc1', reinf: [[2, 'wz2'], [4, 'wz2']], faction: 'drone', leave: ['holt'] }),
+  S('c1m5', '雪地裡的指揮機', 'The Commander in the Snow', { theme: 'snow', weather: 'dusk', obj: 'boss', mix: 'wz4 tank1', boss: { pilot: 'shade' }, faction: 'drone', joinBefore: ['dora'] }),
   // ---- 第二章　霜旗
   S('c2m1', '回鄉', 'Homecoming', { theme: 'snow', weather: 'snow', obj: 'reach', mix: 'wz5', faction: 'frost', joinBefore: ['theo'], join: ['alex'] }),
   S('c2m2', '牧羊人', 'The Shepherd of the Hills', { theme: 'mountain', weather: 'night', obj: 'defend', turns: 7, mix: 'wz4', reinf: [[3, 'wz2 apc1']], faction: 'bandit' }),

@@ -1,9 +1,9 @@
 // FF6 式的 ATB 戰鬥：純邏輯，不畫圖（atb3d.js 畫、main.js 接玩家的指令）。
 // 每台機體一條時間槽，滿了就能行動。我方行動時時間停住（等待模式）。
 // 數值沿用鋼魂戰線的零件：耐久是四個部位的總和，命中與傷害用 rules.js 的公式（駕駛能力、熟練度、裝甲、士氣都算）。
-import { makeUnit, weaponsOf, hitChance, hitDamage, canHit, weight, power, loadEva, addWill, willOf, pickPart, isAir } from '../rules.js?v=45';
-import { ITEM, PILOTS } from '../data.js?v=45';
-import { statPts, profGroup } from '../pilotstats.js?v=45';
+import { makeUnit, weaponsOf, hitChance, hitDamage, canHit, weight, power, loadEva, addWill, willOf, pickPart, isAir } from '../rules.js?v=46';
+import { ITEM, PILOTS } from '../data.js?v=46';
+import { statPts, profGroup } from '../pilotstats.js?v=46';
 
 const MAP = [['.']]; // 戰鬥不看地形：所有人都站在同一格平地上
 let rnd = Math.random;
