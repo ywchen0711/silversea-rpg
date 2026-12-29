@@ -2,10 +2,10 @@
 // lit low from the front so their arms and pauldrons throw shadows across their own armour.
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=23';
-import * as W3 from './world3d.js?v=25';
-import { P, hash, flyOf } from './render.js?v=23';
-import { ITEM } from './data.js?v=23';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=40';
+import * as W3 from './world3d.js?v=40';
+import { P, hash, flyOf } from './render.js?v=40';
+import { ITEM } from './data.js?v=40';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
@@ -26,13 +26,13 @@ function groundTex(ch) {
   }, true);
 }
 const SKY = {
-  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 12, far: 34, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
-  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 9, far: 26, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
-  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 7, far: 22, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
-  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 6, far: 20, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
-  fog: { sky: ['#6e7274', '#767a7c', '#7e8284', '#868a8c', '#8e9292', '#969a9a'], fog: '#909494', near: 3.5, far: 12, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
-  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 6, far: 22, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
-  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 5, far: 18, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
+  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 22, far: 58, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
+  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 22, far: 58, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
+  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 22, far: 58, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
+  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 22, far: 58, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
+  fog: { sky: ['#6e7274', '#767a7c', '#7e8284', '#868a8c', '#8e9292', '#969a9a'], fog: '#909494', near: 22, far: 58, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
+  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 22, far: 58, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
+  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 22, far: 58, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
 };
 const shadeHex = (c, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 let hemi = null, far = null, skyKey = '';
@@ -196,8 +196,8 @@ export function render(sc) {
         if (dt < 0 || dt > 1.5) continue;
         const heavy = e.cat !== 'short', amp = (heavy ? 1 : 0.22) * (e.broke ? 1.5 : 1), I = imp(dt, heavy ? 0.06 : 0.12, heavy ? 3.2 : 2.6), r = R(31, e.n) - 0.5;
         if (e.part === 'body') { lean -= amp * 0.34 * I; headKick += amp * 0.9 * I; roll += r * amp * 0.3 * I; }
-        else if (e.part === 'armR') { kickR += amp * 1.1 * I; twist += amp * 0.4 * I; roll += 0.08 * amp * I; }
-        else if (e.part === 'armL') { kickL += amp * 1.1 * I; twist -= amp * 0.4 * I; roll -= 0.08 * amp * I; }
+        else if (e.part === 'armR') { kickR += amp * 1.1 * I; twist -= amp * 0.4 * I; roll -= 0.08 * amp * I; }
+        else if (e.part === 'armL') { kickL += amp * 1.1 * I; twist += amp * 0.4 * I; roll += 0.08 * amp * I; }
         else { crouch += amp * 0.8 * I; roll += r * amp * 0.35 * I; }
         push += amp * (heavy ? 0.32 : 0.05) * I;
         // a heavy blow sends it staggering back a step or two

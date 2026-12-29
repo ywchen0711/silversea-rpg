@@ -1,27 +1,27 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=23';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=24';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
-import { STORY } from './story/index.js?v=25';
-import { PEOPLE } from './lore.js?v=23';
-import { plan } from './ai.js?v=23';
-import { drawBattleFx, flyOf } from './render.js?v=23';
-import * as B3 from './battle3d.js?v=23';
-import * as Doll from './doll.js?v=23';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=23';
-import { SIG } from './sig3d.js?v=23';
-import * as W3 from './world3d.js?v=25';
-import * as Talk from './talk.js?v=3';
-import { BONDS, bondOpen } from './bonds.js?v=2';
-import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
-import * as ATB from './rpg/atb.js?v=3';
-import { CAMP } from './rpg/camptalk.js?v=1';
-import * as A3 from './rpg/atb3d.js?v=3';
-import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=2';
-import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
-import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=23';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=40';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=40';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=40';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=40';
+import { STORY } from './story/index.js?v=40';
+import { PEOPLE } from './lore.js?v=40';
+import { plan } from './ai.js?v=40';
+import { drawBattleFx, flyOf } from './render.js?v=40';
+import * as B3 from './battle3d.js?v=40';
+import * as Doll from './doll.js?v=40';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=40';
+import { SIG } from './sig3d.js?v=40';
+import * as W3 from './world3d.js?v=40';
+import * as Talk from './talk.js?v=40';
+import { BONDS, bondOpen } from './bonds.js?v=40';
+import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=40';
+import * as ATB from './rpg/atb.js?v=40';
+import { CAMP } from './rpg/camptalk.js?v=40';
+import * as A3 from './rpg/atb3d.js?v=40';
+import { makeField, formation, crateLoot, pathTo, passable } from './rpg/field.js?v=40';
+import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=40';
+import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=40';
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
@@ -1022,7 +1022,7 @@ async function runATB0(foeKits, opt) {
   AB = { B: Bt, opt, said: {}, acts: 0, downSaid: {} };
   const ground = FB.map[FB.leader.y][FB.leader.x];
   A3.setSpeed(prefs.atbSpeed || 1);
-  A3.start(Bt, { theme: FB.M.theme || 'hills', weather: FB.M.weather || 'clear', ground });
+  A3.start(Bt, { theme: FB.M.theme || 'hills', weather: FB.M.weather || 'clear', ground, map: FB.map, at: FB.leader });
   mode = 'atb'; $('#hud').hidden = true; $('#atb').hidden = false; atbPanel(true); atbBar();
   sfx('start'); playMusic(opt.boss ? 'battle2' : 'battle');
   banner(opt.boss ? '⚠ 關鍵戰' : '遭遇敵人！'); await wait(700 / (prefs.atbSpeed || 1));

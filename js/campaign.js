@@ -63,12 +63,12 @@ const SPECS = [
   S('c6m5', '凍土', 'Permafrost', { theme: 'fortress', weather: 'snow', obj: 'boss', size: [18, 13], mix: 'wz5 tank2 spg1', boss: { pilot: 'voren', role: 'heavy', lvUp: 3 }, faction: 'frost' }),
   // ---- 第七章　牧者
   S('c7m1', '備用發射站', 'The Backup Transmitter', { theme: 'hills', weather: 'rain', obj: 'defend', turns: 7, mix: 'wz5 heli1', reinf: [[2, 'wz3'], [4, 'wz2 heli1'], [6, 'wz3']], faction: 'drone' }),
-  S('c7m2', '海岸的港口', 'The Coast Port', { theme: 'harbor', weather: 'fog', obj: 'reach', mix: 'wz6 tank1', faction: 'helion' }),
-  S('c7m3', '空中走廊', 'The Sky Corridor', { theme: 'coast', weather: 'fog', obj: 'all', mix: 'wz4 aa2 heli2', faction: 'helion' }),
+  S('c7m2', '海岸的港口', 'The Coast Port', { theme: 'harbor', weather: 'rain', obj: 'reach', mix: 'wz6 tank1', faction: 'helion' }),
+  S('c7m3', '空中走廊', 'The Sky Corridor', { theme: 'coast', weather: 'dusk', obj: 'all', mix: 'wz4 aa2 heli2', faction: 'helion' }),
   S('c7m4', '薇拉', 'Vera', { theme: 'harbor', weather: 'dusk', obj: 'escort', mix: 'wz6', reinf: [[3, 'wz3'], [5, 'heli1 wz2']], faction: 'helion' }),
   S('c7m5', '克雷', 'Kray', { theme: 'industrial', weather: 'night', obj: 'boss', size: [18, 13], mix: 'wz5 tank1', boss: { pilot: 'kray', role: 'rail' }, faction: 'helion' }),
   // ---- 第八章　銀海
-  S('c8m1', '失控', 'Out of Control', { theme: 'coast', weather: 'fog', obj: 'survive', turns: 7, mix: 'wz6', reinf: [[2, 'wz3 heli1'], [4, 'wz3'], [6, 'wz4']], faction: 'drone' }),
+  S('c8m1', '失控', 'Out of Control', { theme: 'coast', weather: 'rain', obj: 'survive', turns: 7, mix: 'wz6', reinf: [[2, 'wz3 heli1'], [4, 'wz3'], [6, 'wz4']], faction: 'drone' }),
   S('c8m2', '聯合陣線', 'The United Front', { theme: 'coast', weather: 'clear', obj: 'all', size: [20, 15], slots: 8, mix: 'wz6 tank1 heli2', faction: 'drone' }),
   S('c8m3', '中繼塔', 'The Relay Towers', { theme: 'harbor', weather: 'dusk', obj: 'destroy', targets: 3, mix: 'wz6 aa1 heli1', faction: 'drone' }),
   S('c8m4', '深處', 'The Depths', { theme: 'industrial', weather: 'night', obj: 'reach', size: [18, 14], mix: 'wz8', faction: 'drone' }),
@@ -95,7 +95,7 @@ export const CAMPAIGN = SPECS.map((m, i) => { const sc = scaleOf(i); return { ch
 export function patrol(mi, n) {
   const i = Math.max(0, Math.min(CAMPAIGN.length - 1, mi)), sc = scaleOf(i), seed = 50000 + mi * 101 + n * 7919;
   const themes = ['plains', 'forest', 'hills', 'city', 'snow', 'desert', 'river', 'industrial', 'coast', 'mountain'], objs = ['all', 'all', 'destroy', 'survive', 'reach'];
-  const th = themes[seed % themes.length], obj = objs[(seed >> 3) % objs.length], wx = ['clear', 'dusk', 'rain', 'night', 'fog'][(seed >> 5) % 5];
+  const th = themes[seed % themes.length], obj = objs[(seed >> 3) % objs.length], wx = ['clear', 'dusk', 'rain', 'night', 'clear'][(seed >> 5) % 5];
   const mix = sc.ch >= 2 ? `wz${4 + (seed % 3)} ${['tank1', 'heli1', 'apc1 heli1', 'tank1 spg1'][seed % 4]}` : `wz${4 + (seed % 2)}`;
   return { id: 'patrol', patrol: true, zh: '巡邏任務', en: 'Patrol', ch: sc.ch, tier: sc.tier, lv: Math.max(1, sc.lv - 1), reward: Math.round(sc.reward * 0.45 / 100) * 100, seed, size: [14, 11], slots: 6,
     theme: th, weather: th === 'snow' ? 'snow' : th === 'desert' && wx === 'rain' ? 'sand' : wx, obj, turns: 6, targets: 3, mix, reinf: obj === 'survive' ? [[2, 'wz2'], [4, 'wz2']] : [], faction: sc.ch >= 5 ? 'drone' : sc.ch >= 3 ? 'helion' : 'bandit' };

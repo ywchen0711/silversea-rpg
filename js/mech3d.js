@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=23';
-import { TOON } from './world3d.js?v=25';
-import { hash } from './render.js?v=23';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=23';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=23';
+import { ITEM } from './data.js?v=40';
+import { TOON } from './world3d.js?v=40';
+import { hash } from './render.js?v=40';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=40';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=40';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -219,7 +219,7 @@ export function kit(u) {
       eye: new THREE.MeshBasicMaterial({ color: '#ff4a30' }), ink: P({ color: '#121210', roughness: 0.6, metalness: 0.3 }),
       dead: P({ color: '#2e2924', roughness: 0.9, metalness: 0.1 }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
       edge: P({ color: C.paint[4], roughness: 0.5, metalness: 0.4 }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
     };
     return kitWith(u, C, mats);
   }
@@ -230,7 +230,7 @@ export function kit(u) {
     eye: new THREE.MeshBasicMaterial({ color: '#ff4a30' }), ink: new THREE.MeshToonMaterial({ color: '#121210', gradientMap: TOON }),
     dead: new THREE.MeshToonMaterial({ color: '#2e2924', gradientMap: TOON }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
     edge: new THREE.MeshToonMaterial({ color: C.paint[4], gradientMap: TOON }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
   };
   return kitWith(u, C, mats);
 }
@@ -390,7 +390,7 @@ export function buildMech(u) {
     }
     return { sh, up, el, part };
   };
-  const armR = arm(1, 'armR', 'wR'), armL = arm(-1, 'armL', 'wL');
+  const armR = arm(-1, 'armR', 'wR'), armL = arm(1, 'armL', 'wL'); // 機體面向 +z，所以它的右手在 -x
   // ---- legs: armoured thighs, spiked knees, tapered greaves, clawed feet; or treads; or a hover skirt
   let legL = null, legR = null;
   if (legs.tread) {
@@ -435,7 +435,7 @@ export function buildMech(u) {
       pr(ank, [0.12, 0.1, 0.08, 0.04, 0.1, -0.04], mats.metal, 0, -0.02, -0.16, 'legs'); // the heel spur
       return { hip, knee, ank };
     };
-    legL = leg(-1); legR = leg(1);
+    legL = leg(1); legR = leg(-1);
   }
   if (SG && SG.extra) SG.extra(K, { torso, shell, head, hips, BD });   // the signature machine's own silhouette
   return finish(K, { hips, torso, head, eye, sweep, armR, armL, legL, legR, legsType: legs });
@@ -516,7 +516,7 @@ export function poseMech(m, u, pose) {
   // the wrists turn a melee weapon along the blow
   for (const k of ['wL', 'wR']) { const hd = m.parts['hand' + k]; if (hd) hd.rotation.x = pose['wrist' + k[1]] || 0; }
   // an arm that is hit is thrown back and out
-  for (const [A, k, side] of [[m.armR, pose.kickR || 0, 1], [m.armL, pose.kickL || 0, -1]]) { A.up.rotation.x += k; A.sh.rotation.z = side * k * 0.35; }
+  for (const [A, k, side] of [[m.armR, pose.kickR || 0, -1], [m.armL, pose.kickL || 0, 1]]) { A.up.rotation.x += k; A.sh.rotation.z = side * k * 0.35; }
   // the muzzle flash; the mono-eye sweeps from side to side
   const mz = m.parts.muzzlewR;
   if (mz) { if (!mz.flash) { mz.flash = new THREE.Mesh(prism(0.1, 0.1, 0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffd060' })); mz.add(mz.flash); } mz.flash.visible = !!pose.muzzle; mz.flash.rotation.set(t * 9, t * 7, 0); mz.flash.scale.setScalar(0.7 + ((t * 37) % 1) * 0.6); }

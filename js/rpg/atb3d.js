@@ -1,9 +1,10 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=23';
-import * as W3 from '../world3d.js?v=25';
-import { P, hash } from '../render.js?v=23';
-import { PART_ZH } from './atb.js?v=3';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=40';
+import * as W3 from '../world3d.js?v=40';
+import { P, hash } from '../render.js?v=40';
+import { PART_ZH } from './atb.js?v=40';
+import { buildStage, disposeStage } from './stage3d.js?v=40';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
 function pixTex(w, h, paint, fine) {
@@ -20,16 +21,16 @@ function groundTex(ch) {
   }, true);
 }
 const SKY = {
-  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 12, far: 34, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
-  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 9, far: 26, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
-  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 7, far: 22, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
-  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 6, far: 20, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
-  fog: { sky: ['#6e7274', '#767a7c', '#7e8284', '#868a8c', '#8e9292', '#969a9a'], fog: '#909494', near: 3.5, far: 12, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
-  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 6, far: 22, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
-  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 5, far: 18, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
+  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 24, far: 62, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
+  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 24, far: 62, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
+  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 24, far: 62, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
+  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 24, far: 62, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
+  fog: { sky: ['#6e7274', '#767a7c', '#7e8284', '#868a8c', '#8e9292', '#969a9a'], fog: '#909494', near: 24, far: 62, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
+  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 24, far: 62, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
+  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 24, far: 62, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
 };
 const shadeHex = (c, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
-let hemi = null, far = null, skyKey = '';
+let hemi = null, far = null, skyKey = '', stage = null, stageKey = '';
 function init() {
   scn = new THREE.Scene();
   if (GFX.hi) scn.environment = makeEnv(W3.glRenderer());
@@ -84,7 +85,11 @@ export const setSpeed = (k) => { now(); SPEED = k; };
 const now = () => { const p = performance.now() / 1000; vt += (p - lastP) * SPEED; lastP = p; return vt; };
 export function start(B, opt = {}) {
   if (!scn) { init(); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); sun.position.set(-3, 7, 5); }
-  setSky(opt.weather || 'clear', opt.theme || 'hills');
+  const wx = opt.weather === 'fog' || !opt.weather ? 'clear' : opt.weather; // 霧拿掉了
+  setSky(wx, opt.theme || 'hills');
+  // 背景的建築、樹、山丘、電線桿、箱子……照隊伍站的那一格周圍的地圖擺
+  const at = opt.at || null, sk = [at?.x, at?.y, opt.theme, wx, opt.ground].join();
+  if (sk !== stageKey) { stageKey = sk; if (stage) { scn.remove(stage); disposeStage(stage); } stage = buildStage(opt.map, at, at, opt.theme, wx === 'night', opt.ground, { clearX: 6.4, clearZ: -5, z0: -5.2, z1: -21, x1: 16 }); scn.add(stage); }
   const gk = opt.ground || '.';
   if (groundKey2 !== gk) {
     groundKey2 = gk; if (groundMesh) scn.remove(groundMesh);
