@@ -1,14 +1,14 @@
 // node tools/test.mjs — 銀海戰記：資料、劇情、羈絆對話的檢查，然後每場任務都生成一次地圖。
 import fs from 'fs';
-import { START, ITEM, PILOTS } from '../js/data.js?v=40';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS } from '../js/campaign.js?v=40';
-import { buildMission } from '../js/mapgen.js?v=40';
-import { weight, power } from '../js/rules.js?v=40';
-import { STORY } from '../js/story/index.js?v=40';
-import { BONDS } from '../js/bonds.js?v=40';
-import { check, parse, FACE } from '../js/talk.js?v=40';
-import { TALENT } from '../js/pilotstats.js?v=40';
-import { SIG } from '../js/sig3d.js?v=40';
+import { START, ITEM, PILOTS } from '../js/data.js?v=43';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS } from '../js/campaign.js?v=43';
+import { buildMission } from '../js/mapgen.js?v=43';
+import { weight, power } from '../js/rules.js?v=43';
+import { STORY } from '../js/story/index.js?v=43';
+import { BONDS } from '../js/bonds.js?v=43';
+import { check, parse, FACE } from '../js/talk.js?v=43';
+import { TALENT } from '../js/pilotstats.js?v=43';
+import { SIG } from '../js/sig3d.js?v=43';
 let bad = 0; const no = (m) => { console.log('BAD', m); bad++; };
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
 // gear

@@ -1,19 +1,19 @@
 // 銀海戰記 資料庫：故事至今、世界觀、劇情、人物、機體、零件、傳說。左邊清單、右邊說明，能看 3D 的就附一台會轉的模型。
 // 劇情相關的條目照存檔進度解鎖（還沒到的章節顯示「？？？」），可以按「顯示全部」看劇透。
 import * as THREE from './lib/three.module.min.js';
-import { ITEM, PILOTS, SKILLS, START } from './data.js?v=41';
-import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=41';
-import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=41';
-import { SIG } from './sig3d.js?v=41';
-import { MAKERS, FAMILIES, VCLASS } from './items.js?v=41';
-import { enemyKit } from './mapgen.js?v=41';
-import * as LORE0 from './lore.js?v=41';
-import * as PARTS from './lore_parts.js?v=41';
-import { RULES } from './lore_rules.js?v=41';
-import { STORY } from './story/index.js?v=41';
-import { SP, SUPPORT_BOND, COVER_BOND, ITEMS } from './rpg/atb.js?v=41';
-import { FACE, NAMES } from './talk.js?v=41';
-import { STATS, PROF, PROF_KEYS, RANKS, statShow, profRank, talentOf } from './pilotstats.js?v=41';
+import { ITEM, PILOTS, SKILLS, START } from './data.js?v=43';
+import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=43';
+import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=43';
+import { SIG } from './sig3d.js?v=43';
+import { MAKERS, FAMILIES, VCLASS } from './items.js?v=43';
+import { enemyKit } from './mapgen.js?v=43';
+import * as LORE0 from './lore.js?v=43';
+import * as PARTS from './lore_parts.js?v=43';
+import { RULES } from './lore_rules.js?v=43';
+import { STORY } from './story/index.js?v=43';
+import { SP, SUPPORT_BOND, COVER_BOND, ITEMS } from './rpg/atb.js?v=43';
+import { FACE, NAMES } from './talk.js?v=43';
+import { STATS, PROF, PROF_KEYS, RANKS, statShow, profRank, talentOf } from './pilotstats.js?v=43';
 const LORE = { ...LORE0, ...PARTS };
 
 const $ = (s) => document.querySelector(s);

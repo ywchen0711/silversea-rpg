@@ -1,10 +1,10 @@
 // FF6 式側面戰鬥的 3D 舞台：我方四台在右邊斜排，敵人在左邊。天空、地面、遠景沿用 battle3d.js 的畫法。
 import * as THREE from '../lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=41';
-import * as W3 from '../world3d.js?v=41';
-import { P, hash } from '../render.js?v=41';
-import { PART_ZH } from './atb.js?v=41';
-import { buildStage, disposeStage } from './stage3d.js?v=41';
+import { buildMech, poseMech, idleStyle, GFX, makeEnv, refineCanvas } from '../mech3d.js?v=43';
+import * as W3 from '../world3d.js?v=43';
+import { P, hash } from '../render.js?v=43';
+import { PART_ZH } from './atb.js?v=43';
+import { buildStage, disposeStage } from './stage3d.js?v=43';
 
 let scn = null, cmr = null, sun = null, groundMesh = null;
 function pixTex(w, h, paint, fine) {
@@ -103,7 +103,7 @@ export function start(B, opt = {}) {
     const m = buildMech(u), holder = new THREE.Group(); holder.add(m.group); m.holder = holder; m.bar.visible = m.star.visible = m.mark.visible = false;
     if (u.boss) holder.scale.setScalar(1.25);
     holder.position.set(at.x, 0, at.z); scn.add(holder);
-    units.push({ u, m, home: at, side, off: 0, aim: 0, muzzle: 0, flinch: -9, swing: 0, guard: 0, dead: up(u) ? 0 : 1, ph: Math.random() * 6, hpS: { ...u.hp }, hitPart: 'body' });
+    units.push({ u, m, home: at, side, off: 0, aim: 0, muzzle: 0, flinch: -9, swing: 0, guard: 0, dead: up(u) ? 0 : 1, ph: Math.random() * 6, idle: idleStyle(u), hpS: { ...u.hp }, hitPart: 'body' });
     u.hpShow = u.hpN;
   };
   B.party.forEach((u, i) => place(u, PARTY_AT(i), 'p'));
@@ -204,7 +204,7 @@ export function render(g, W, H, opt = {}) {
     v.m.holder.rotation.y = f * (Math.PI / 2) + (v.side === 'p' ? 0.28 : -0.28);
     v.m.group.rotation.x = v.m.air ? dying * 0.5 : -dying * dying * 1.0;
     const mz = t - (v.muzzle || -9) < 0.06;
-    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * 1.3 + v.ph), twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
+    poseMech(v.m, { ...u, hp: { ...v.hpS, body: up(u) || dying < 0.3 ? Math.max(1, v.hpS.body) : 0 } }, { t: t + v.ph * 1.7, idle: v.idle, walk, phase, aim: v.aim, muzzle: mz, recoil: mz ? 1 : 0, flinch, swing, stance: dying ? 0 : 1, sway: Math.sin(t * v.idle.rate * 1.3 + v.ph) * 0.45, twist: 0.25 + (kick.kickR - kick.kickL) * 0.4, look: 0, lean: lean - kick.headKick * 0.34, guard, crouch: Math.min(1, crouch + kick.legHit), kickR: kick.kickR, kickL: kick.kickL, headKick: kick.headKick, roll: (kick.kickR - kick.kickL) * 0.08 });
     v.m.fade(dying > 0.6 ? 1 - (dying - 0.6) / 0.4 * 0.85 : 1);
     v.m.holder.visible = !(dying >= 1 && v.side === 'e');
   }
